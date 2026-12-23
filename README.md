@@ -1,400 +1,85 @@
-# Gravitational Font Tracing (Asterization)
+# Asterize
 
-An experimental system that traces font glyphs using simulated 2D gravitational physics, producing stylized orbital drawings rather than literal outlines.
+Bold, italic, underlined, **asterized**: a font modifier that turns any font into letters drawn by gravity.
 
-## Overview
-
-A single "pen" particle draws onto a canvas while interacting with gravitational bodies (1–5). The pen's trajectory creates artistic interpretations of letterforms through orbital mechanics.
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  Font File  │────▶│   Glyph     │────▶│  Distance   │
-│  (TTF/OTF)  │     │  Rasterizer │     │   Field     │
-└─────────────┘     └─────────────┘     └─────────────┘
-                                               │
-                                               ▼
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Presets   │────▶│  Simulator  │────▶│ Trajectory  │
-│ (Particles) │     │  (N-body)   │     │   Array     │
-└─────────────┘     └─────────────┘     └─────────────┘
-                                               │
-                                               ▼
-                    ┌─────────────┐     ┌─────────────┐
-                    │  Renderer   │────▶│ Visualizer  │
-                    │   (Skia)    │     │ (Matplotlib)│
-                    └─────────────┘     └─────────────┘
-```
-
----
-
-## Setup with uv
-
-[uv](https://github.com/astral-sh/uv) is a fast Python package installer. If you don't have it:
+Free-floating pens drift through space among moving masses. For a moment, seen from straight on, their trails line up into words. Then they scatter.
 
 ```bash
-# Install uv (macOS/Linux)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Or with Homebrew
-brew install uv
+make setup                                   # needs Python 3.11 to 3.14
+make view                                    # open the site at http://localhost:8741
+.venv/bin/python -m asterize some-font.ttf   # asterize a font from the command line; it then ships with the site
 ```
 
-### Initialize the project:
+## The site
 
-```bash
-cd asterization
+Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
-# Create virtual environment with Python 3.11+
-uv venv --python 3.11
+- **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on.
+- **Read.** Open any Wikipedia article. *Scroll to animate* makes scrolling time: lines gather at the bottom of the screen, hold while you read, and scatter at the top. *Whole page at once* puts every line on one clock with Play and a scrubber. The masses stay in view while you read unless you check *Hide masses while reading*. *One gravity for the whole page* makes every body in the article pull on every other before and after the writing. Links work.
+- **Add a font.** Drop in a font file and watch every letter being solved. a to z takes 10 seconds to 2 minutes on a 10-core M5 depending on the font, longer with *Slow motion* on. The result is remembered in that browser. *Download spec* saves the chosen font as the file described below.
 
-# Activate the virtual environment
-source .venv/bin/activate
+Pens and masses start out as identical specks, so nothing gives the words away. Pens take on ink, weight and color only as the reading moment nears, then turn back into specks (`viewer/guise.js`).
 
-# Install dependencies
-uv pip install -r requirements.txt
+Color is distance from the viewer: gold is near, coral is far, and it blends smoothly along each stroke. Links in articles use a pair of blues the same way.
 
-# Or install as editable package
-uv pip install -e .
-```
+## The rules
 
-### Linting & Formatting
+- **Nothing is static.** Every body moves, and every body pulls on every other in its gravity.
+- **Nothing steers the pens but gravity.** No thrust, no damping, no hidden springs in the saved result.
+- **Only the straight-on view is scored.** Depth (z) is free, and the masses use it: each crosses the page just as its pull is needed, then leaves.
+- **Nothing is tuned per font or per letter.**
 
-The project uses **ruff** for linting and formatting:
+## Who pulls on whom, and when
 
-```bash
-make lint    # Check for issues
-make fix     # Auto-fix everything
-make check   # Full check (lint + format + mypy)
-```
+| Time | Gravity |
+| --- | --- |
+| Before writing starts | Shared: every body in the sentence pulls on every other |
+| While writing (one *writing-time*) | Private: each letter feels only its own masses |
+| After | Shared again |
 
----
+The start of writing is the only state that is solved. Everything earlier is that state run backwards in shared gravity, so flying forward from the distant past really does arrive at the words. This works because the stepping method (leapfrog) is time-reversible. Private gravity is the one concession: solving a whole sentence in one gravity is the open moonshot. On an article, "shared" means one line of text, usually hundreds of bodies, unless *One gravity for the whole page* is on.
 
-## Quick Start
+A whole article is a few hundred thousand bodies, far too many to add up pair by pair. `viewer/crowd.js` sorts them into a tree so that a distant clump pulls as one body (Barnes–Hut), which cuts about 340,000 pulls per body to about 500, typically within 3% of the exact answer. The page is split between parallel workers that swap outlines of their bodies at every step. It still runs exactly backwards, because the pull depends only on where the bodies are.
 
-```bash
-# Test without a font file
-python run_demo.py --demo-no-font
+## How it works
 
-# Run with a font
-python run_demo.py --font fonts/Lorestta.otf --char A
+1. **Font to strokes** (`asterize/strokes.py`). Thin each glyph to a centre line, join lines that carry straight through a junction, and split at sharp corners. One pen per stroke. Textured fonts such as chalk are softened first.
+2. **Strokes to masses** (`asterize/solve.py`). Start with one light mass per ~36° of bend. Springs hold the pens on the strokes while the masses learn to do the job, then the springs are loosened to zero. The final solve is free flight. A letter is accepted only if it also holds at 8x finer time steps.
+3. **Playback** (`viewer/sim.js`). The saved font holds each letter's starting positions, velocities and masses, not a recording. The browser simulates it live.
 
-# Show animation
-python run_demo.py --font fonts/Lorestta.otf --char A --animate
+Steps 1 and 2 also exist in JavaScript (`viewer/strokes.js`, `viewer/solver.js`), which is what *Add a font* uses. It is several times faster than the Python version. The Python version tries harder on difficult letters and also saves `thickness`.
 
-# Save output
-python run_demo.py --font fonts/Lorestta.otf --save output.png
-python run_demo.py --font fonts/Lorestta.otf --animate --save trace.gif
-```
+A letter looks the same from the front at any depth and any steady drift in depth, so each is given its own (`stance` in `viewer/sim.js`). That is why a word falls apart from the side.
 
----
+A page of text is wide but flat, so on its own it would start out as a sheet. Two things fill the space around it. Letters on a page drift faster in depth, which the front view cannot show. And each line brings free masses that belong to no letter (`strays`): they appear when writing starts, scattered through a volume as deep as the page is wide with random velocities, and running time backwards finds where they came from. They pull on everything before and after the writing, and only on each other during it.
 
-## Visualization Modes: Static vs Animated
+Units everywhere: x-height = 1, G = 1, writing-time = 1.
 
-The demo has two distinct visualization modes with different rendering pipelines:
+## The asterized font file
 
-### Static Mode (default)
+`<name>.asterized.json` is a complete specification: anyone can redraw the font from it with a few lines of code and no other knowledge of this project. The command line writes it to `fonts/`; the site's *Download spec* button saves the same format.
 
-Runs the **entire simulation first**, then renders the complete trajectory as a single image.
+`rules` spells out the units, the gravity formula, the stepping method and who pulls on whom. `softening` is the constant in that formula and `space` is the width of a space. Then per character:
 
-```bash
-python run_demo.py --font fonts/Lorestta.otf --char A
-```
+| Field | Meaning |
+| --- | --- |
+| `q`, `v`, `m` | Position, velocity and mass of each body when writing starts; pens come first |
+| `pens` | How many of those bodies are pens |
+| `advance` | Width to the next letter |
+| `target` | The centre lines being aimed for, 41 points per stroke |
+| `thickness` | The font's own stroke thickness at those points, from the command line only. Not used yet; reads high where strokes merge |
+| `fit` | Average and worst distance from the line, in x-heights |
 
-**How it works:**
+The fonts bundled with the site (`viewer/fonts.js`) leave out `target`, `thickness` and `fit`, which are not needed to redraw.
 
-1. Simulation runs for all `--steps` (default: 2000)
-2. Full trajectory is captured as a numpy array
-3. **Skia** renders the trajectory as an antialiased stroke
-4. Matplotlib displays the final result
+## Next
 
-**Best for:**
+- **Ink width from speed.** A slow pen pools, a fast one thins. Choosing pen speed from `thickness` would let thick-thin fonts come out of the motion itself.
+- **Closer to the font.** Letters typically sit within 0.05% of x-height of their centre line, but corners are rounded and strokes stop at centre lines.
+- **One gravity all the time, writing included.** Tried and feasible, not built in yet. Solving a word's letters all together works but gets slow quickly (5, 22, 55 and 257 seconds of processor time for 1, 2, 3 and 4 letters; 5 letters had not finished after 310). Much faster: start from the letters already solved, set neighbours about 12 x-heights apart in depth, which the front view cannot see, and re-solve each letter against the others' moving pull, a few rounds. That solved a 35-letter sentence in half a minute. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
 
-- High-quality output images
-- Blur effects (`--blur`)
-- Side-by-side glyph comparison
-- Saving to PNG
+## Tests
 
-**Supports:** `--stroke-width`, `--blur`
+`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, and that the whole-page gravity agrees with adding up every pair.
 
----
-
-### Animated Mode (`--animate`)
-
-Runs the simulation **step-by-step in real-time**, drawing the trajectory as it evolves.
-
-```bash
-python run_demo.py --font fonts/Lorestta.otf --char A --animate
-```
-
-**How it works:**
-
-1. Simulation advances one step per frame
-2. **Matplotlib** draws the trajectory line directly (no Skia)
-3. Display updates in real-time via `FuncAnimation`
-
-**Best for:**
-
-- Watching orbital dynamics unfold
-- Debugging particle behavior
-- Saving to GIF/MP4
-
-**Supports:** `--stroke-width`, `--interval` (frame timing)
-
-> **Note:** `--blur` only works in static mode (Skia feature). Animation uses Matplotlib's line renderer.
-
----
-
-## CLI Reference
-
-### Basic Options
-
-| Flag             | Short | Default               | Description                                       |
-| ---------------- | ----- | --------------------- | ------------------------------------------------- |
-| `--font`         | `-f`  | None                  | Path to TTF/OTF font file                         |
-| `--char`         | `-c`  | `A`                   | Character to trace                                |
-| `--preset`       | `-p`  | `three_body_triangle` | Particle configuration preset                     |
-| `--steps`        | `-n`  | `2000`                | Number of simulation steps                        |
-| `--animate`      | `-a`  | off                   | Show real-time animation instead of static result |
-| `--save`         | `-s`  | None                  | Save output to file (`.png`, `.gif`, `.mp4`)      |
-| `--no-glyph`     |       | off                   | Hide glyph background (pure orbital art)          |
-| `--list-presets` |       |                       | List available presets and exit                   |
-
-### Canvas & Font
-
-| Flag            | Default | Description                    |
-| --------------- | ------- | ------------------------------ |
-| `--canvas-size` | `256`   | Canvas size in pixels (square) |
-| `--font-size`   | `200`   | Font size for glyph rendering  |
-
-### Pen Initial Conditions
-
-Override the preset's default pen velocity:
-
-| Flag          | Default       | Description                       |
-| ------------- | ------------- | --------------------------------- |
-| `--pen-angle` | (from preset) | Initial velocity angle in degrees |
-| `--pen-speed` | (from preset) | Initial velocity magnitude        |
-
-**Angle reference:**
-
-- `0°` = right (→)
-- `90°` = down (↓)
-- `180°` = left (←)
-- `270°` = up (↑)
-
-```bash
-# Break out of symmetric equilibrium
-python run_demo.py --preset three_body_triangle --pen-angle 73 --pen-speed 30
-```
-
-### Physics Simulation
-
-| Flag     | Default | Description                                                            |
-| -------- | ------- | ---------------------------------------------------------------------- |
-| `--dt`   | `0.01`  | Physics timestep. Larger = faster movement per step, but less accurate |
-| `--seed` | None    | Random seed for `random_system` preset (reproducibility)               |
-
-```bash
-# Faster simulation (pen covers more ground per frame)
-python run_demo.py --preset single_orbit --dt 0.03
-
-# Reproducible random system
-python run_demo.py --preset random_system --seed 42
-```
-
-### Rendering & Visual Style
-
-| Flag             | Default | Mode         | Description                                  |
-| ---------------- | ------- | ------------ | -------------------------------------------- |
-| `--stroke-width` | `1.5`   | Both         | Pen trail line thickness (pixels)            |
-| `--blur`         | `0.0`   | Static only  | Gaussian blur sigma for soft/glowy effect    |
-| `--interval`     | `16`    | Animate only | Milliseconds between frames (~60fps default) |
-
-```bash
-# Thick, soft strokes (static)
-python run_demo.py --font fonts/Lorestta.otf --char A --stroke-width 4 --blur 2
-
-# Slow-motion animation
-python run_demo.py --preset single_orbit --animate --interval 50
-
-# Thick animated line
-python run_demo.py --preset binary_system --animate --stroke-width 3
-```
-
-### Special Demo Modes
-
-| Flag                 | Description                                                |
-| -------------------- | ---------------------------------------------------------- |
-| `--demo-no-font`     | Quick test without font file (three-body system)           |
-| `--demo-all-presets` | Render all presets side-by-side, save to `all_presets.png` |
-
----
-
-## Presets
-
-| Preset                | Bodies | Pattern             | Description                        |
-| --------------------- | ------ | ------------------- | ---------------------------------- |
-| `single_orbit`        | 1      | Circular/elliptical | Pen orbiting single central mass   |
-| `binary_system`       | 2      | Figure-8, chaotic   | Two fixed masses                   |
-| `three_body_triangle` | 3      | Chaotic, complex    | Equilateral triangle of masses     |
-| `four_corners`        | 4      | Bounded, structured | Masses at square corners           |
-| `spiral_inward`       | 1      | Inward spiral       | Sub-orbital velocity decays inward |
-| `glyph_centered`      | 3      | Glyph-following     | Attractors around glyph center     |
-| `random_system`       | 3      | Unpredictable       | Random positions/masses            |
-
-```bash
-# Try different presets
-python run_demo.py --preset single_orbit
-python run_demo.py --preset binary_system
-python run_demo.py --preset four_corners --animate
-python run_demo.py --preset random_system --seed 123
-```
-
----
-
-## Examples
-
-### Basic Usage
-
-```bash
-# Simple trace of letter A
-python run_demo.py --font fonts/Lorestta.otf --char A
-
-# Animated with custom angle to avoid symmetric trap
-python run_demo.py --font fonts/Lorestta.otf --char X --animate --pen-angle 120
-
-# Pure orbital art (no glyph)
-python run_demo.py --preset three_body_triangle --no-glyph --steps 5000
-```
-
-### High Quality Output
-
-```bash
-# Larger canvas, thick soft strokes
-python run_demo.py --font fonts/Lorestta.otf --char B \
-  --canvas-size 512 --stroke-width 3 --blur 1.5 --save letter_b.png
-
-# Long simulation for complex patterns
-python run_demo.py --preset four_corners --steps 10000 --save orbit.png
-```
-
-### Animation Tuning
-
-```bash
-# Fast physics, normal playback
-python run_demo.py --preset single_orbit --animate --dt 0.02
-
-# Normal physics, slow-motion playback
-python run_demo.py --preset binary_system --animate --interval 40
-
-# Save as GIF
-python run_demo.py --preset three_body_triangle --animate --save trace.gif
-```
-
-### Experimentation
-
-```bash
-# Override pen initial conditions
-python run_demo.py --preset three_body_triangle \
-  --pen-angle 45 --pen-speed 50 --steps 3000
-
-# Reproducible random exploration
-python run_demo.py --preset random_system --seed 42 --animate
-```
-
----
-
-## Project Structure
-
-```
-asterization/
-├── pyproject.toml           # Project metadata & ruff config
-├── requirements.txt         # Dependencies
-├── Makefile                 # lint/fix/check shortcuts
-├── run_demo.py              # CLI entry point
-├── fonts/                   # Your font files (.ttf/.otf)
-└── grav_font/               # Main package
-    ├── config.py            # SimulationConfig dataclass
-    ├── presets.py           # Preset particle configurations
-    ├── glyphs/
-    │   └── target.py        # Font loading, SDF computation
-    ├── physics/
-    │   └── simulator.py     # N-body gravitational engine
-    ├── render/
-    │   └── pen_render.py    # Skia-based trajectory rendering
-    └── visualize/
-        └── viewer.py        # Matplotlib visualization
-```
-
----
-
-## Physics Details
-
-### Softened Gravity
-
-```
-F = G · m₁ · m₂ · r / (|r|² + ε²)^(3/2)
-```
-
-- `G` = gravitational constant (default: 100.0)
-- `ε` = softening parameter (default: 5.0) — prevents singularity at r=0
-- Damping ≈ 1.0 (energy preserved for stable orbits)
-
-### Integration Methods
-
-- **Euler** (default): Fast, good for visualization
-- **RK4**: More accurate, better energy conservation
-
----
-
-## Dependencies
-
-| Package        | Purpose                   |
-| -------------- | ------------------------- |
-| `numpy`        | Array operations          |
-| `scipy`        | Distance transforms       |
-| `matplotlib`   | Visualization & animation |
-| `freetype-py`  | Font loading              |
-| `skia-python`  | Antialiased rendering     |
-| `scikit-image` | Image utilities           |
-| `ruff`         | Linting & formatting      |
-
----
-
-## Troubleshooting
-
-### Animation doesn't play
-
-Make sure you're not running in a headless environment. The animation requires an interactive matplotlib backend.
-
-### Orbit decays into spiral
-
-Check `damping` in config — should be very close to `1.0` (default: `0.999999999`).
-
-### Pen stuck in equilibrium
-
-Use `--pen-angle` to break symmetry:
-
-```bash
-python run_demo.py --preset three_body_triangle --pen-angle 73
-```
-
-### Blur not working
-
-`--blur` only works in static mode (uses Skia). Animation mode uses Matplotlib's line renderer which doesn't support blur.
-
----
-
-## Future Directions
-
-- [ ] Glyph-derived force fields (attract pen toward letterform)
-- [ ] CMA-ES optimization of initial conditions
-- [ ] Multi-pen systems
-- [ ] Stroke ordering constraints
-- [ ] JAX-based differentiable simulation
-
----
-
-## License
-
-Experimental / Personal Project
+DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`). Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

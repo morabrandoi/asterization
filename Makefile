@@ -1,47 +1,25 @@
-.PHONY: install lint format fix check clean demo
+.PHONY: setup view test lint fix bundle
+PY ?= .venv/bin/python
+# scikit-image has no ready-made build for Python 3.15 yet, so prefer an older one
+PYTHON ?= $(shell command -v python3.12 || command -v python3.13 || command -v python3.14 || command -v python3.11 || echo python3)
 
-# Install dependencies
-install:
-	uv pip install -r requirements.txt
+setup:
+	$(PYTHON) -m venv .venv
+	$(PY) -m pip install -q -e ".[dev]"
 
-install-dev:
-	uv pip install -e ".[dev]"
+view:
+	@echo "http://localhost:8741"
+	@python3 -m http.server 8741 --directory viewer
 
-# Linting
+bundle:
+	$(PY) -m asterize.bundle
+
+test:
+	$(PY) -m pytest -q
+	node --test tests/*.mjs
+
 lint:
-	ruff check .
+	$(PY) -m ruff check . && $(PY) -m ruff format --check .
 
-# Formatting (check only)
-format-check:
-	ruff format --check .
-
-# Auto-fix all issues (lint + format)
 fix:
-	ruff check --fix .
-	ruff format .
-
-# Alias for fix
-format: fix
-
-# Run all checks (lint + format check + type check)
-check:
-	ruff check .
-	ruff format --check .
-	mypy grav_font/ --ignore-missing-imports
-
-# Clean cache files
-clean:
-	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name ".ruff_cache" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name ".mypy_cache" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
-
-# Demo commands
-demo:
-	python run_demo.py --demo-no-font
-
-demo-animate:
-	python run_demo.py --demo-no-font --animate
-
-demo-all:
-	python run_demo.py --demo-all-presets
+	$(PY) -m ruff check --fix . && $(PY) -m ruff format .

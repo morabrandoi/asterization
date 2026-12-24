@@ -26,6 +26,9 @@ try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].include
 <label title="Ordinary type"><input type="radio" name="mode" value="off"><span>Off</span></label><label title="Each line drawn by its own gravity"><input type="radio" name="mode" value="on"><span>On</span></label><label title="The whole page in one gravity: scrolling moves time"><input type="radio" name="mode" value="full" checked><span>Full</span></label>
 </fieldset>
 </header>
+<fieldset class="switch" id="lens" hidden><legend>View</legend>
+<label title="No perspective: how the letters are solved"><input type="radio" name="lens" value="0" checked><span>Isometric</span></label><label title="As an eye a little way off would see it"><input type="radio" name="lens" value="1.4"><span>Projective</span></label>
+</fieldset>
 <div id="world"><div id="track"></div><div class="view" id="view" data-drag><div id="sheet"><div id="type"></div><div id="field"><input id="say" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false"></div></div></div><output id="clock" aria-hidden="true">t = 0.0 s</output></div>
 <main>
 <section id="hero">

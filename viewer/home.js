@@ -138,6 +138,10 @@ function set(v) {
   top = null; wasTop = scrollY; pace = 0; if (on) { leaving = 0; if (fonts) collect(); hero.clock.again(); hero.ready = false; hero.wait = 0; }
 }
 mark(mode); dials.forEach(d => d.addEventListener('change', () => set(d.value))); $('on').onclick = () => { set('full'); scrollTo({ top: 0, behavior: 'instant' }); };
+// Typing "debug" anywhere brings up a choice of view: without perspective, as the letters are solved, or with. Escape puts it away.
+const lens = $('lens'), look = v => { Ink.eye = +v; lens.querySelector(`[value="${v}"]`).checked = true; }; let typed = '';
+lens.addEventListener('change', e => look(e.target.value)); look('0'); addEventListener('input', e => { if (/debug$/i.test(e.target.value)) lens.hidden = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !lens.hidden) { lens.hidden = true; look('0'); } if (e.key.length === 1) typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'debug') { lens.hidden = false; typed = ''; } });
 let asked = 0, emoji = null;
 async function write() {
   const mark = ++asked, text = $('words').value.trim().replace(/[\ufe0e\ufe0f\u200d]/g, ''); if (!text) return;

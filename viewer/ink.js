@@ -7,15 +7,19 @@ globalThis.Ink = canvas => {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false }); if (!gl) return null;
   const VS = `#version 300 es
   layout(location=0) in vec4 A; layout(location=1) in vec4 B; layout(location=2) in vec4 F;
-  uniform vec4 cam; uniform vec2 origin, res; uniform vec3 off; uniform vec3 when; uniform float scale, width, range;
+  uniform vec4 cam; uniform vec2 origin, res; uniform vec3 off; uniform vec3 when; uniform float scale, width, range, eye;
   flat out vec2 a, b; flat out vec2 da, fa; flat out float w, pair; out vec2 p;
   vec3 look(vec3 q) { vec3 v = q * scale + off; float x = v.x * cam.x + v.z * cam.y, z = v.z * cam.x - v.x * cam.y; return vec3(origin.x + x, origin.y - (v.y * cam.z - z * cam.w), z * cam.z + v.y * cam.w); }
   void main() {
     float t = when.x, old = t - when.y - when.z, s0 = A.w, s1 = B.w;
     if (F.x < .5 || s0 > t || s1 < old) { gl_Position = vec4(2., 2., 2., 1.); return; }
     vec3 P = A.xyz, Q = B.xyz; float d = max(s1 - s0, 1e-9), u0 = clamp((old - s0) / d, 0., 1.), u1 = clamp((t - s0) / d, 0., 1.);
-    vec3 m = look(mix(P, Q, u0)), n = look(mix(P, Q, u1));
-    a = m.xy; b = n.xy; da = (vec2(m.z, n.z) - off.z * cam.x * cam.z) / (range * scale); pair = F.z; w = width * F.y * 255. / 64.;
+    vec3 m = look(mix(P, Q, u0)), n = look(mix(P, Q, u1)); float big = 1.;
+    if (eye > 0.) {                                 // in perspective, from this far in front of the page. Nothing behind the eye
+      if (max(m.z, n.z) > eye * .9) { gl_Position = vec4(2., 2., 2., 1.); return; }
+      float f = eye / (eye - m.z), g = eye / (eye - n.z); m.xy = res * .5 + (m.xy - res * .5) * f; n.xy = res * .5 + (n.xy - res * .5) * g; big = (f + g) * .5;
+    }
+    a = m.xy; b = n.xy; da = (vec2(m.z, n.z) - off.z * cam.x * cam.z) / (range * scale); pair = F.z; w = width * F.y * 255. / 64. * big;
     fa = clamp((mix(vec2(s0), vec2(s1), vec2(u0, u1)) - old) / max(when.z, 1e-6), 0., 1.);
     vec2 k = b - a; float L = length(k); k = L > 1e-4 ? k / L : vec2(1., 0.);
     vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float e = w * .5 + 1.;
@@ -41,7 +45,7 @@ globalThis.Ink = canvas => {
     free(s) { gl.deleteBuffer(s.id); },
     begin(sky, size) {                              // size: { width, height } for a canvas that is not on the page
       const r = size ?? canvas.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      gl.viewport(0, 0, w, h); const c = rgb(sky); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3fv(U.sky, c); gl.uniform2f(U.res, w, h); return { W, H };
+      gl.viewport(0, 0, w, h); const c = rgb(sky); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3fv(U.sky, c); gl.uniform2f(U.res, w, h); gl.uniform1f(U.eye, Ink.eye * h); return { W, H };
     },
     // Lengths in CSS pixels; x, y is the point the camera turns about, dx, dy, dz the strip's offset from it. A strip's color does not depend on its dz.
     draw(s, { t, life, fade, x, y, dx = 0, dy = 0, dz = 0, scale, yaw = 0, pitch = 0, width, range, alpha = 1, near, far, near2 = near, far2 = far, from = 0, count = s.count }) {
@@ -54,6 +58,7 @@ globalThis.Ink = canvas => {
     },
   };
 };
+Ink.eye = 0;                                               // how far off the eye is, in heights of the canvas. 0 is infinitely far: no perspective, which is how the letters are solved
 // Points for a strip, to be filled one by one.
 Ink.pack = n => { const buf = new ArrayBuffer(20 * n), f = new Float32Array(buf), u = new Uint8Array(buf); let k = 0; return { put(x, y, z, t, joined, size = 1, pair = 0) { f[5 * k] = x; f[5 * k + 1] = y; f[5 * k + 2] = z; f[5 * k + 3] = t; u[20 * k + 16] = joined ? 255 : 0; u[20 * k + 17] = Math.min(255, size * 64); u[20 * k + 18] = pair ? 255 : 0; k++; }, get buffer() { return buf; }, get count() { return k; } }; };
 // Drag to turn the camera; let go and it springs back to head-on.

@@ -17,6 +17,9 @@ h2{font-size:clamp(36px,4.6vw,68px)}
 [data-mode=off] .switch input:checked+span{background:var(--ink);color:#fff}
 .switch input:focus-visible+span{outline:3px solid var(--coral);outline-offset:2px}
 .switch:disabled{opacity:.5}
+#lens{position:fixed;z-index:5;left:clamp(8px,1.6vw,28px);bottom:max(8px,env(safe-area-inset-bottom));margin:0;padding-left:14px;font:600 15px/1.2 var(--ui)}
+#lens[hidden]{display:none}
+[data-mode=off] #lens{background:#fff;border-radius:999px}
 
 /* ---- full: the page is one recorded simulation on #sky. #type is its text, see-through, to select and follow ---- */
 #world{display:none}

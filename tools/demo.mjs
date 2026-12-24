@@ -2,10 +2,9 @@
 //
 //   film   every step the solver took to find one letter: what its masses would draw on their own at that moment
 //   word   a whole word solved in one gravity (see word.mjs)
-//   fonts  just enough letters of each other font to write its own name, and a few emoji
 import { readFileSync, writeFileSync } from 'node:fs';
 import { curve, read, solveWord } from './word.mjs';
-const LETTER = 's', SEED = 2, WORD = 'asterization', FACES = '😃😻♡♫☕⚓', home = 'EBGaramond', round = (x, d) => +x.toFixed(d), triples = a => Array.from({ length: a.length / 3 }, (_, i) => [0, 1, 2].map(d => +a[3 * i + d].toPrecision(9)));
+const LETTER = 's', SEED = 2, WORD = 'asterization', home = 'EBGaramond', round = (x, d) => +x.toFixed(d), triples = a => Array.from({ length: a.length / 3 }, (_, i) => [0, 1, 2].map(d => +a[3 * i + d].toPrecision(9)));
 
 const font = read(home), g = font.glyphs[LETTER], path = curve(g.target[0]), stages = Object.values(Solver.STAGE), looks = [];
 const it = Solver.solve([path], { budget: 60, seed: SEED }); let r;
@@ -22,7 +21,5 @@ const w = solveWord(WORD, font, 12); if (!w.ok) throw Error('the word should hol
 const front = new Set(w.pens), order = [...w.pens, ...w.m.keys()].filter((b, i) => i < w.pens.length || !front.has(b)), pick = a => order.map(b => [0, 1, 2].map(d => +a[3 * b + d].toPrecision(9)));
 const word = { text: WORD, width: round(w.width, 4), pens: w.pens.length, q: pick(w.q), v: pick(w.v), m: order.map(b => +w.m[b].toPrecision(9)), rms: round(w.rms, 5), worst: round(w.worst, 5) };
 
-const some = (name, chars) => { const f = read(name); return { font: f.font, space: f.space, softening: f.softening, glyphs: Object.fromEntries([...new Set(chars ?? f.font.replace(/ /g, ''))].map(c => { const { advance, pens, q, v, m } = f.glyphs[c]; return [c, { advance, pens, q, v, m }]; })) }; };
-const fonts = ['Caveat', 'DejaVuSans', 'GrenzeGotisch', 'Oxanium', 'Pacifico', 'SpaceMono'].map(n => some(n)); fonts.push(some('Emoji', FACES));
-writeFileSync(new URL('../viewer/demo.json', import.meta.url), JSON.stringify({ film, word, fonts }));
-console.log(`film: ${looks.length} steps, worst ${film.worst}; word: ${word.m.length} bodies, worst ${word.worst}; ${fonts.length} fonts`);
+writeFileSync(new URL('../viewer/demo.json', import.meta.url), JSON.stringify({ film, word }));
+console.log(`film: ${looks.length} steps, worst ${film.worst}; word: ${word.m.length} bodies, worst ${word.worst}`);

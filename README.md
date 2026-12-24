@@ -15,8 +15,7 @@ make view                                    # open the site at http://localhost
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
 - **Home** (`index.html`). A demo of itself, with a switch.
-  - *Full*: the whole page is one recorded simulation. Every body pulls on every other, except that a letter is on its own while it is being written, one line after another down the page. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The two things outside it are the picture of the solver at work, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
-  - *On*: every line is drawn by its own gravity. `viewer/home.js` finds each line where the browser laid it out and draws over it.
+  - *On*: the whole page is one recorded simulation. Every body pulls on every other, except that a letter is on its own while it is being written, one line after another down the page. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The two things outside it are the picture of the solver at work, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
   - *Off*: an ordinary page in the same typeface.
 
   The text can always be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.
@@ -114,6 +113,6 @@ The six added fonts and the emoji were solved with the browser solver.
 
 ## Tests
 
-`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that every word on the home page has a shape in its typeface, that in the recordings of the whole page every letter lands on its shape and time only moves forward as you scroll down, and that the whole-page gravity agrees with adding up every pair.
+`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that in the recordings of the whole page every letter lands on its shape and time only moves forward as you scroll down, and that the whole-page gravity agrees with adding up every pair.
 
 DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`), and so do the emoji. The other six are under the SIL Open Font License 1.1 (`viewer/fonts/LICENSE_*`), as are the asterized versions of them here. Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

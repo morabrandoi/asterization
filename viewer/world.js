@@ -66,7 +66,7 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
     const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { l.trail = writing(ink, l); l.pens3 = specks(ink, l.pen, P); const big = l.z > 3; l.mass3 = specks(ink, l.mass, P, big ? b => clamp(1.3 - 0.028 * b, 0.8, 1.3) : undefined); } P.dust = specks(ink, P.loose, P); return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); measure(true);
   }
   function measure(force) {
-    const w = document.documentElement.clientWidth, h = innerHeight; if (fits(w) !== asking) { asking = fits(w); pick(asking).catch(e => { console.warn(e); api.failed?.(e); }); } if (!P || (!force && w === W && h === H)) return;
+    const w = document.documentElement.clientWidth, h = innerHeight; if (fits(w) !== asking) { const name = asking = fits(w); pick(name).catch(e => { console.warn(e); delete cache[name]; if (asking === name) { asking = null; api.failed?.(e); } }); } if (!P || (!force && w === W && h === H)) return;
     const was = way && now.y; W = w; H = h; unit = Math.min(W / P.W, shape === 'wide' ? 15 : 17); way = route(P, H / unit, unit); track.style.height = `${way.length + H}px`; sheet.style.setProperty('--u', `${unit}px`); sheet.style.width = `${P.W * unit}px`; sheet.style.left = `${(W - P.W * unit) / 2}px`;
     field.style.cssText = `left:calc(var(--u)*${P.input.x + P.W / 2});top:calc(var(--u)*${P.input.y} - 34px)`; if (was && !force && scrollY > 4) scrollTo({ top: way.back(was), behavior: 'instant' }); eased = null;
   }

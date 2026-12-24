@@ -22,7 +22,7 @@ for (const shape of ['wide', 'tall']) {
     for (const l of P.lines) for (const p of l.ink) for (const z of p.z) assert.ok(Math.abs(z) < P.W, `a stroke of "${l.text}" is ${z.toFixed(0)} deep, on a page ${P.W} wide`);
   });
   test(`${shape}: says the same as the page does without it`, () => {
-    const blocks = []; for (const l of P.lines) { const last = blocks.at(-1); if (last && l.block !== undefined && last.block === l.block) last.text += ' ' + l.text; else blocks.push({ block: l.block, text: l.text }); } for (const { text } of blocks) assert.ok(page.includes(text) || text === 'hello', text);
+    const blocks = []; for (const l of P.lines) { const last = blocks.at(-1); if (last && l.block !== undefined && last.block === l.block) last.text += ' ' + l.text; else blocks.push({ block: l.block, text: l.text }); } for (const { text } of blocks) assert.ok(page.includes(text.replace(' Scroll to move time.', '')) || ['scroll', 'hello'].includes(text), text);
     for (const l of P.lines) for (const k of l.links) assert.ok(file('index.html').toString().includes(`href="${k.href}"`), k.href);
   });
   test(`${shape}: scrolling down only ever moves time forward, and reaches the end`, () => {

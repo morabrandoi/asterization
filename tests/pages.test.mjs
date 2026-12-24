@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { curve, read, solveWord } from '../tools/word.mjs';
 const root = new URL('../viewer/', import.meta.url), text = f => readFileSync(new URL(f, root), 'utf8'), demo = JSON.parse(text('demo.json')); (0, eval)(text('sim.js'));
-const plain = html => html.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&');
 
 // How far each pen strays from its line, flying every body in one gravity.
 function strays({ q, v, m }, lines, dy = 0) {
@@ -13,10 +12,6 @@ function strays({ q, v, m }, lines, dy = 0) {
   lines.forEach((line, i) => { for (let s = 0; s <= T; s += 5) { const [x, y] = at[s][i]; let best = 9; for (let k = 2; k < line.length; k += 2) { const ax = line[k - 2], ay = line[k - 1], bx = line[k] - ax, by = line[k + 1] - ay, u = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); best = Math.min(best, Math.hypot(ax + u * bx - x, ay + u * by - y)); } worst = Math.max(worst, best); } });
   return worst;
 }
-test('every word on the home page can be drawn in its typeface', () => {
-  const fonts = [read('EBGaramond'), ...demo.fonts], page = text('index.html'), blocks = [...page.matchAll(/<(\w+)([^>]*\bdata-a\b[^>]*)>([\s\S]*?)<\/\1>/g)]; assert.ok(blocks.length > 12);
-  for (const [, , attributes, inside] of blocks) { const face = +(attributes.match(/data-face="(\d)"/)?.[1] ?? 0); for (const c of plain(inside).replace(/\s/g, '')) assert.ok(fonts[face].glyphs[c]?.m.length, `${fonts[face].font} has no ${c}`); }
-});
 test('every file and section the pages link to exists', () => {
   for (const f of ['index.html', 'discovery.html', 'app.html']) for (const [, to] of text(f).matchAll(/(?:href|src)="(?!https?:|data:)([^"]*)"/g)) {
     const [file, id] = to.split('#'), target = !file ? f : file === './' ? 'index.html' : file; assert.ok(existsSync(new URL(target, root)), `${f} links to ${to}`); if (id) assert.ok(text(target).includes(`id="${id}"`), `${f} links to ${to}`);

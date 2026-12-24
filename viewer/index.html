@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="full">
+<html lang="en" data-mode="on">
 <head>
 <meta charset="utf-8">
 <title>Asterize</title>
@@ -14,7 +14,7 @@
 <script>
 // Links from before the tools had their own page still work.
 if (/^#(write|read|make)$/.test(location.hash)) location.replace('app.html' + location.hash);
-try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].includes(m)) document.documentElement.dataset.mode = m; } catch { }
+try { if (localStorage.getItem('asterize-mode') === 'off') document.documentElement.dataset.mode = 'off'; } catch { }
 </script>
 </head>
 <body>
@@ -23,7 +23,7 @@ try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].include
 <a class="mark off" href="./">Asterize</a>
 <nav class="off" aria-label="Pages"><a href="#how">How it works</a><a href="discovery.html">Discovery</a><a href="app.html#write">Open the app</a></nav>
 <fieldset class="switch" id="mode"><legend>Asterize</legend>
-<label title="Ordinary type"><input type="radio" name="mode" value="off"><span>Off</span></label><label title="Each line drawn by its own gravity"><input type="radio" name="mode" value="on"><span>On</span></label><label title="The whole page as one simulation: scrolling moves time"><input type="radio" name="mode" value="full" checked><span>Full</span></label>
+<label title="Ordinary type"><input type="radio" name="mode" value="off"><span>Off</span></label><label title="The whole page as one simulation: scrolling moves time"><input type="radio" name="mode" value="on" checked><span>On</span></label>
 </fieldset>
 </header>
 <fieldset class="switch" id="lens" hidden><legend>View</legend>
@@ -33,10 +33,8 @@ try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].include
 <main>
 <section id="hero">
 <div class="pin">
-<div class="stage" data-drag></div>
 <h1>asterization</h1>
-<p class="cue on" data-a>scroll</p>
-<div class="lead off">
+<div class="lead">
 <p class="styles"><b>Bold.</b> <i>Italic.</i> <u>Underlined.</u> <span>Asterized.</span></p>
 <p>A font modifier that draws letters with gravity. Specks drift through space, and for a moment, from where you sit, their trails line up into words.</p>
 <p class="act"><button class="main" id="on">Asterize this page</button><a class="button" href="app.html#write">Write your own</a></p>
@@ -46,53 +44,53 @@ try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].include
 
 <section class="scene" id="how" data-figure="side">
 <div class="pin">
-<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the word with the arrow keys"><canvas class="plate off" role="img" aria-label="The word asterization, turning until its letters come apart into loose strokes"></canvas></div>
-<div class="say" data-a><h2>It only reads from here.</h2><p>Each stroke is the trail of a speck falling through space. The strokes sit at different depths, so they line up from one direction only: yours. Drag to look from the side.</p></div>
+<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the word with the arrow keys"><canvas class="plate" role="img" aria-label="The word asterization, turning until its letters come apart into loose strokes"></canvas></div>
+<div class="say"><h2>It only reads from here.</h2><p>Each stroke is the trail of a speck falling through space. The strokes sit at different depths, so they line up from one direction only: yours. Drag to look from the side.</p></div>
 </div>
 </section>
 
 <section class="scene" id="gravity" data-figure="gravity">
 <div class="pin">
-<div class="stage"><canvas class="plate off" role="img" aria-label="One pen drawing the letter s while masses sweep past it"></canvas></div>
-<div class="say" data-a><h2>Nothing steers the pen but gravity.</h2><p>This s is one pen and thirteen moving masses. Each mass sweeps past, tugs the pen round its part of the curve, and leaves. <span class="on">Scroll to move time.</span></p></div>
+<div class="stage"><canvas class="plate" role="img" aria-label="One pen drawing the letter s while masses sweep past it"></canvas></div>
+<div class="say"><h2>Nothing steers the pen but gravity.</h2><p>This s is one pen and thirteen moving masses. Each mass sweeps past, tugs the pen round its part of the curve, and leaves.</p></div>
 </div>
 </section>
 
 <section class="scene" id="solve" data-figure="solve">
 <div class="pin">
-<div class="stage"><canvas class="plate off" role="img" aria-label="A solver turning a scribble into the letter s, step by step"></canvas></div>
-<div class="say" data-a><h2>Every letter is found, not drawn.</h2><p>It starts as a bad guess. Springs hold the pen on the letter while a solver works out where each mass should start. Then the springs let go, and what is left holds on gravity alone.</p></div>
+<div class="stage"><canvas class="plate" role="img" aria-label="A solver turning a scribble into the letter s, step by step"></canvas></div>
+<div class="say"><h2>Every letter is found, not drawn.</h2><p>It starts as a bad guess. Springs hold the pen on the letter while a solver works out where each mass should start. Then the springs let go, and what is left holds on gravity alone.</p></div>
 </div>
 </section>
 
 <section class="flow" id="fonts">
-<div data-a class="pair"><h2>Bring your own font.</h2><p>Seven come ready. Drop in another and your browser solves it, letter by letter, while you watch. <a href="app.html#make">Add a font</a></p></div>
+<div class="pair"><h2>Bring your own font.</h2><p>Seven come ready. Drop in another and your browser solves it, letter by letter, while you watch. <a href="app.html#make">Add a font</a></p></div>
 <ul class="faces">
-<li data-a data-face="0">EB Garamond</li>
-<li data-a data-face="1">Caveat</li>
-<li data-a data-face="2">DejaVu Sans</li>
-<li data-a data-face="3">Grenze Gotisch</li>
-<li data-a data-face="4">Oxanium</li>
-<li data-a data-face="5">Pacifico</li>
-<li data-a data-face="6">Space Mono</li>
-<li data-a data-face="7">😃😻♡♫☕⚓</li>
+<li data-face="0">EB Garamond</li>
+<li data-face="1">Caveat</li>
+<li data-face="2">DejaVu Sans</li>
+<li data-face="3">Grenze Gotisch</li>
+<li data-face="4">Oxanium</li>
+<li data-face="5">Pacifico</li>
+<li data-face="6">Space Mono</li>
+<li data-face="7">😃😻♡♫☕⚓</li>
 </ul>
 </section>
 
 <section class="flow" id="page">
-<div data-a class="pair"><h2>Then read a whole page in it.</h2><p>Open any Wikipedia article and scroll. Lines gather as they arrive, hold while you read, and scatter as they leave. <a href="app.html#read">Read an article</a></p></div>
-<p class="big" data-a>386,587</p>
-<p data-a>moving bodies in the article on gravity.</p>
-<img class="off" src="page.jpg" width="1600" height="900" alt="A page of asterized text, its lower lines still gathering out of loose specks" loading="lazy">
+<div class="pair"><h2>Then read a whole page in it.</h2><p>Open any Wikipedia article and scroll. Lines gather as they arrive, hold while you read, and scatter as they leave. <a href="app.html#read">Read an article</a></p></div>
+<p class="big">386,587</p>
+<p>moving bodies in the article on gravity.</p>
+<img src="page.jpg" width="1600" height="900" alt="A page of asterized text, its lower lines still gathering out of loose specks" loading="lazy">
 </section>
 
 <section id="yours" data-figure="yours">
-<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the words with the arrow keys"><canvas class="plate off" role="img" aria-label="Your words, drawn by gravity"></canvas></div>
+<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the words with the arrow keys"><canvas class="plate" role="img" aria-label="Your words, drawn by gravity"></canvas></div>
 <div class="say">
-<h2 data-a>Now write something.</h2>
+<h2>Now write something.</h2>
 <input id="words" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false">
 <p id="lacks" role="status" hidden></p>
-<p data-a class="links"><a href="app.html#write">Open the full tool</a> <a href="discovery.html">See how we found it</a></p>
+<p class="links"><a href="app.html#write">Open the full tool</a> <a href="discovery.html">See how we found it</a></p>
 </div>
 </section>
 </main>
@@ -100,7 +98,6 @@ try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].include
 <script src="sim.js"></script>
 <script src="ink.js"></script>
 <script src="guise.js"></script>
-<script src="lines.js"></script>
 <script src="scene.js"></script>
 <script src="world.js"></script>
 <script src="home.js"></script>

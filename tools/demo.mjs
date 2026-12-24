@@ -5,7 +5,7 @@
 //   fonts  just enough letters of each other font to write its own name, and a few emoji
 import { readFileSync, writeFileSync } from 'node:fs';
 import { curve, read, solveWord } from './word.mjs';
-const LETTER = 's', SEED = 2, WORD = 'asterization', FACES = '😀😻♡♫☕⚓', home = 'EBGaramond', round = (x, d) => +x.toFixed(d), triples = a => Array.from({ length: a.length / 3 }, (_, i) => [0, 1, 2].map(d => +a[3 * i + d].toPrecision(9)));
+const LETTER = 's', SEED = 2, WORD = 'asterization', FACES = '😃😻♡♫☕⚓', home = 'EBGaramond', round = (x, d) => +x.toFixed(d), triples = a => Array.from({ length: a.length / 3 }, (_, i) => [0, 1, 2].map(d => +a[3 * i + d].toPrecision(9)));
 
 const font = read(home), g = font.glyphs[LETTER], path = curve(g.target[0]), stages = Object.values(Solver.STAGE), looks = [];
 const it = Solver.solve([path], { budget: 60, seed: SEED }); let r;

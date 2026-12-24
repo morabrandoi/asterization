@@ -19,7 +19,7 @@
 <div class="top">
 <h1>How we got gravity to write</h1>
 <p>Asterize draws letters with bodies in free fall. Nobody steers them. Each letter is a set of starting positions, velocities and masses, and gravity does the rest. This is how that came to work, dead ends included.</p>
-<nav class="toc" aria-label="On this page"><a href="#depth">Masses as control points</a><a href="#solver">The optimizer</a><a href="#words">Solving time by word length</a><a href="#hard">Letters that would not solve</a><a href="#pages">Whole pages</a><a href="#dead">Dead ends</a><a href="#open">Still open</a></nav>
+<nav class="toc" aria-label="On this page"><a href="#depth">Masses as control points</a><a href="#solver">The optimizer</a><a href="#words">Solving time by word length</a><a href="#hard">Letters that would not solve</a><a href="#pages">Whole pages</a><a href="#world">A page in one gravity</a><a href="#dead">Dead ends</a><a href="#open">Still open</a></nav>
 </div>
 
 <section id="start">
@@ -94,6 +94,19 @@
 <p>A page is wide and flat, so run backwards it began as a sheet instead of a cloud. We added 90 free masses to every line, which filled the space but left the pens in a thin layer: the extra pull comes from both sides and cancels out, even with masses 40 times heavier. What worked was letting each letter drift in depth, which the front view cannot show. The pens now start about 11 units deep instead of 1.4.</p>
 </section>
 
+<section id="world">
+<h2>Then a page in one gravity, writing included</h2>
+<p>Set the switch on the <a href="./">home page</a> to Full, and the whole page is one recording: 899 letters and 15,914 bodies, every one pulling on every other for 49 seconds of its own time. Scrolling only moves the clock. Two things sit outside it: the picture of the solver at work, and any word you type yourself. To check it, we take where everything is at zero and run it forward once, touching nothing. Every letter writes itself, and the worst pen strays 3% of a letter's height.</p>
+<p>The method is the one that joined a word, taken further. Fly everything. Let each letter adjust its own masses to the pull it felt. Fly everything again. Four things stood in the way.</p>
+<ul>
+<li><b>Neighbors write at the same moment.</b> Their masses flew through each other. Now each line is strung out in depth, 12 to 20 letter heights from one letter to the next, so the masses only meet once the writing is done.</li>
+<li><b>Big letters are heavy.</b> A letter ten times the size needs masses a thousand times as heavy, and they threw the small print about. Written five times as slowly, it needs only a twenty-fifth of that.</li>
+<li><b>Some letters were unpredictable.</b> Two masses that leave a letter together can stay bound, and circle each other for the rest of the page. Alone, they keep perfect time. In a crowd every small tug shifts them round their orbit, and in c a tiny nudge grew twenty million times over. Sending the masses off at different speeds, and sharing out the hardest strokes among more pens, broke up the pairs and brought that down to about a hundred.</li>
+<li><b>Rounding spoiled the end.</b> Our first full page settled, and then the plain run forward lost 151 letters near the bottom. That deep into the page a graphics chip's numbers are only good to about 0.0005, and each near miss between two masses can make an error a hundred times bigger. Now every place is held to a billionth.</li>
+</ul>
+<p>With those fixed, each round left less to do, until almost nothing moved. The page is about 22,000 letter heights deep and 460 tall, which is why the smallest turn of the camera takes it apart.</p>
+</section>
+
 <section id="dead">
 <h2>Dead ends, and what replaced them</h2>
 <div class="wide"><table class="stack"><thead><tr><th>What we tried</th><th>What happened</th><th>What we kept</th></tr></thead><tbody>
@@ -102,6 +115,7 @@
 <tr><td>Solved letters side by side</td><td>Knocked each other 0.6 letter heights out of shape</td><td>Private gravity while writing, or distance in depth</td></tr>
 <tr><td>Every letter of a word at once</td><td>12 minutes for six letters</td><td>One letter at a time, then joined</td></tr>
 <tr><td>Reusing the same five depths along a phrase</td><td>A 21-letter phrase would not hold</td><td>A depth of its own for every letter</td></tr>
+<tr><td>A page of letters 12 apart in depth, zigzagging</td><td>Every round made it worse</td><td>Lines strung out like beads, in lanes of their own</td></tr>
 <tr><td>Extra masses to lift a page off its plane</td><td>Their pulls cancelled out</td><td>A drift in depth for each letter</td></tr>
 <tr><td>Solid symbols such as ★ and ☯</td><td>Thinned to spokes, or a blob</td><td>Symbols drawn in outline</td></tr>
 </tbody></table></div>
@@ -111,7 +125,7 @@
 <h2>Still open</h2>
 <ul>
 <li><b>Ink that varies.</b> A slow pen should pool and a fast one thin out. Then thick and thin strokes could come from the motion itself.</li>
-<li><b>One gravity in the app.</b> The whole-word method works but is not built in yet.</li>
+<li><b>One gravity in the app.</b> It works for a word and for our home page, but takes minutes on a graphics chip, so it is not built in yet.</li>
 <li><b>Sharper corners.</b> A body in free fall cannot turn a true corner, so strokes are split there and small ones are rounded.</li>
 </ul>
 <p class="act"><a class="button main" href="app.html#write">Write something</a><a class="button" href="./">Back to the home page</a></p>

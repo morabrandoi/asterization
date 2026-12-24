@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="on">
+<html lang="en" data-mode="full">
 <head>
 <meta charset="utf-8">
 <title>Asterize</title>
@@ -8,14 +8,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22' stroke='%23ffb066' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Sora:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Grenze+Gotisch&family=Oxanium&family=Pacifico&family=Space+Mono&display=swap">
-<link rel="preload" href="fonts/EBGaramond.json" as="fetch" crossorigin>
 <link rel="preload" href="demo.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="plain.css">
 <link rel="stylesheet" href="home.css">
 <script>
 // Links from before the tools had their own page still work.
 if (/^#(write|read|make)$/.test(location.hash)) location.replace('app.html' + location.hash);
-try { if (localStorage.getItem('asterize-page') === 'off') document.documentElement.dataset.mode = 'off'; } catch { }
+try { const m = localStorage.getItem('asterize-mode'); if (['off', 'on'].includes(m)) document.documentElement.dataset.mode = m; } catch { }
 </script>
 </head>
 <body>
@@ -23,8 +22,11 @@ try { if (localStorage.getItem('asterize-page') === 'off') document.documentElem
 <header>
 <a class="mark off" href="./">Asterize</a>
 <nav class="off" aria-label="Pages"><a href="#how">How it works</a><a href="discovery.html">Discovery</a><a href="app.html#write">Open the app</a></nav>
-<label class="switch"><span>Asterize</span><input type="checkbox" role="switch" id="mode" checked><i></i></label>
+<fieldset class="switch" id="mode"><legend>Asterize</legend>
+<label title="Ordinary type"><input type="radio" name="mode" value="off"><span>Off</span></label><label title="Each line drawn by its own gravity"><input type="radio" name="mode" value="on"><span>On</span></label><label title="The whole page in one gravity: scrolling moves time"><input type="radio" name="mode" value="full" checked><span>Full</span></label>
+</fieldset>
 </header>
+<div id="world"><div id="track"></div><div class="view" id="view" data-drag><div id="sheet"><div id="type"></div><div id="field"><input id="say" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false"></div></div></div><output id="clock" aria-hidden="true">t = 0.0 s</output></div>
 <main>
 <section id="hero">
 <div class="pin">
@@ -70,7 +72,7 @@ try { if (localStorage.getItem('asterize-page') === 'off') document.documentElem
 <li data-a data-face="4">Oxanium</li>
 <li data-a data-face="5">Pacifico</li>
 <li data-a data-face="6">Space Mono</li>
-<li data-a data-face="7">😀😻♡♫☕⚓</li>
+<li data-a data-face="7">😃😻♡♫☕⚓</li>
 </ul>
 </section>
 
@@ -97,6 +99,7 @@ try { if (localStorage.getItem('asterize-page') === 'off') document.documentElem
 <script src="guise.js"></script>
 <script src="lines.js"></script>
 <script src="scene.js"></script>
+<script src="world.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

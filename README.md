@@ -14,11 +14,30 @@ make view                                    # open the site at http://localhost
 
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
-- **Home** (`index.html`). A demo of itself. With *Asterize* on, every line of the page is drawn by gravity and scrolling moves the story along. Switch it off and the same page is an ordinary one, set in the same typeface. `viewer/home.js` finds each line where the browser laid it out and draws over it, so the text can still be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.
+- **Home** (`index.html`). A demo of itself, with a switch.
+  - *Full*: the whole page is one recorded simulation, every body pulling on every other from the first moment to the last. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The two things outside it are the picture of the solver at work, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
+  - *On*: every line is drawn by its own gravity. `viewer/home.js` finds each line where the browser laid it out and draws over it.
+  - *Off*: an ordinary page in the same typeface.
+
+  The text can always be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.
 - **Discovery** (`discovery.html`). How this came to work: masses as control points, the optimizer, solving time against word length, dead ends. Its figures run the real engine.
 - **The app** (`app.html`) has the three tools below.
 
 `viewer/demo.json` holds the recorded solve and the one-gravity word those pages show. `node tools/demo.mjs` makes it again in under a minute.
+
+### The page in one gravity
+
+`viewer/world-wide.bin` and `world-tall.bin` are recordings of 899 letters and about 16,000 bodies over 49 and 45 units of time. Changing the page's words or layout (`tools/layout.mjs`) means making them again. That needs a Mac with Xcode's command line tools, because the gravity between every pair runs on the graphics chip (`tools/flight.m`):
+
+```bash
+cp -R tools/solved work                   # the letters as we solved them
+RESUME=1 node tools/world.mjs wide work   # solve what changed, then run it all forward once, unaided, as proof; 5 to 20 minutes
+node tools/pack.mjs wide work             # write viewer/world-wide.bin; then the same two for tall
+```
+
+If the page needs a letter it has not used before, `node tools/calm.mjs work '0 q'` first finds a version of it that stays predictable in a crowd (typeface 0, letter q).
+
+Letters written at the same moment are strung out in depth, 12 to 20 letter heights apart, which the front view cannot see. Each round flies every body both ways in time from its letter's moment, among all the others as they last flew; then every letter takes a few Levenberg–Marquardt steps against the pull it felt. When a round changes nothing, the separate flights are one motion. A letter that will not settle is moved a little in depth, or given another version of itself. `RESUME=1` carries on from the last round.
 
 - **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on. *Emoji* opens every symbol there is; they work with any font.
 - **Read.** Open any Wikipedia article. *Scroll to animate* makes scrolling time: lines gather at the bottom of the screen, hold while you read, and scatter at the top. *Whole page at once* puts every line on one clock with Play and a scrubber. The masses stay in view while you read unless you check *Hide masses while reading*. *One gravity for the whole page* makes every body in the article pull on every other before and after the writing. Links work.
@@ -94,10 +113,10 @@ The six added fonts and the emoji were solved with the browser solver.
 
 - **Ink width from speed.** A slow pen pools, a fast one thins. Choosing pen speed from `thickness` would let thick-thin fonts come out of the motion itself.
 - **Closer to the font.** Letters typically sit within 0.05% of x-height of their centre line, but corners are rounded and strokes stop at centre lines.
-- **One gravity all the time, writing included.** Works for whole words (`tools/word.mjs`, shown on the Discovery page) but is not in the app yet. Solving a word's letters all together gets slow quickly: 6, 42, 58, 175, 287 and 723 seconds of processor time for 1 to 6 letters (the middle of three runs, except one run of 6), and 7 letters had not finished after 945. Much faster: start from the letters already solved, set them 12 x-heights apart in depth, which the front view cannot see, and re-solve each against the others' moving pull, a few rounds. That joins a 35-letter sentence in 14 seconds. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
+- **One gravity all the time, writing included.** Works for the home page (above) and for whole words (`tools/word.mjs`, shown on the Discovery page) but is not in the app yet. Solving a word's letters all together gets slow quickly: 6, 42, 58, 175, 287 and 723 seconds of processor time for 1 to 6 letters (the middle of three runs, except one run of 6), and 7 letters had not finished after 945. Much faster: start from the letters already solved, set them 12 x-heights apart in depth, which the front view cannot see, and re-solve each against the others' moving pull, a few rounds. That joins a 35-letter sentence in 14 seconds. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
 
 ## Tests
 
-`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that every word on the home page has a shape in its typeface, and that the whole-page gravity agrees with adding up every pair.
+`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that every word on the home page has a shape in its typeface, that in the recordings of the whole page every letter lands on its shape and time only moves forward as you scroll down, and that the whole-page gravity agrees with adding up every pair.
 
 DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`), and so do the emoji. The other six are under the SIL Open Font License 1.1 (`viewer/fonts/LICENSE_*`), as are the asterized versions of them here. Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

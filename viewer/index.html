@@ -1,61 +1,102 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="on">
 <head>
 <meta charset="utf-8">
 <title>Asterize</title>
-<meta name="claude:search" content="A 3D gravity toy that turns any font into letters drawn by drifting particles. Type words and watch trails line up into them, read a page written this way as you scroll, or drop in a font file and watch every letter get solved live. Drag to see the tangle from the side. Gold and coral trails on a dark sky. Also known as an anamorphic n-body font maker.">
+<meta name="description" content="A font modifier, like bold or italic, that draws letters with gravity. Specks drift through space, and from one direction only their trails line up into words.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22' stroke='%23ffb066' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Sora:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Grenze+Gotisch&family=Oxanium&family=Pacifico&family=Space+Mono&display=swap">
+<link rel="preload" href="fonts/EBGaramond.json" as="fetch" crossorigin>
+<link rel="preload" href="demo.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="plain.css">
+<link rel="stylesheet" href="home.css">
+<script>
+// Links from before the tools had their own page still work.
+if (/^#(write|read|make)$/.test(location.hash)) location.replace('app.html' + location.hash);
+try { if (localStorage.getItem('asterize-page') === 'off') document.documentElement.dataset.mode = 'off'; } catch { }
+</script>
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <header>
-<h1>Asterize</h1>
-<nav aria-label="Views"><a href="#write">Write</a><a href="#read">Read</a><a href="#make">Add a font</a></nav>
-<select id="font" aria-label="Font"></select>
+<a class="mark off" href="./">Asterize</a>
+<nav class="off" aria-label="Pages"><a href="#how">How it works</a><a href="discovery.html">Discovery</a><a href="app.html#write">Open the app</a></nav>
+<label class="switch"><span>Asterize</span><input type="checkbox" role="switch" id="mode" checked><i></i></label>
 </header>
 <main>
-<section id="write">
-<div class="stage"><canvas id="sky" tabindex="0" role="img" aria-label="Particle trails that line up into the typed words"></canvas><p class="note" id="note">Drag to look from the side. Let go and it swings back.</p></div>
-<div class="bar">
-<div class="row"><input id="text" type="text" value="asterized" maxlength="48" aria-label="Words to write" autocomplete="off" spellcheck="false"><button id="emoji" aria-expanded="false" aria-controls="faces">Emoji</button></div>
-<div class="row" id="faces" role="group" aria-label="Emoji to add" hidden></div>
-<div class="row"><button id="play">Pause</button><div class="scrub"><input id="time" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Time"><i id="mark"></i></div><label class="tog"><input id="masses" type="checkbox" checked>Masses</label></div>
+<section id="hero">
+<div class="pin">
+<div class="stage" data-drag></div>
+<h1>asterization</h1>
+<p class="cue on" data-a>scroll</p>
+<div class="lead off">
+<p class="styles"><b>Bold.</b> <i>Italic.</i> <u>Underlined.</u> <span>Asterized.</span></p>
+<p>A font modifier that draws letters with gravity. Specks drift through space, and for a moment, from where you sit, their trails line up into words.</p>
+<p class="act"><button class="main" id="on">Asterize this page</button><a class="button" href="app.html#write">Write your own</a></p>
+</div>
 </div>
 </section>
-<section id="read" hidden>
-<div class="bar top">
-<form class="row" id="go"><button type="button" id="back" disabled>Back</button><input id="article" type="text" placeholder="Wikipedia article or link" aria-label="Wikipedia article or link" autocomplete="off" spellcheck="false"><button>Open</button></form>
-<div class="row chips" id="chips"></div>
-</div>
-<div class="stage"><canvas id="page" aria-hidden="true"></canvas><div id="scroll" tabindex="0" role="document" aria-label="Article"><div id="tall"></div><article class="sr" id="plain"></article></div></div>
-<div class="bar">
-<div class="row wrap"><div class="seg" role="group" aria-label="What moves time"><button id="by-scroll" aria-pressed="true">Scroll to animate</button><button id="by-clock" aria-pressed="false">Whole page at once</button></div>
-<div class="reel" id="reel" hidden><button id="play-page">Pause</button><div class="scrub"><input id="time-page" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Time"><i id="mark-page"></i></div></div>
-<label class="tog"><input id="whole" type="checkbox"><span>One gravity<span class="wide"> for the whole page</span> <span id="share"></span></span></label>
-<label class="tog"><input id="clear" type="checkbox"><span>Hide masses<span class="wide"> while reading</span></span></label></div>
-<p id="status" aria-live="polite"></p>
+
+<section class="scene" id="how" data-figure="side">
+<div class="pin">
+<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the word with the arrow keys"><canvas class="plate off" role="img" aria-label="The word asterization, turning until its letters come apart into loose strokes"></canvas></div>
+<div class="say" data-a><h2>It only reads from here.</h2><p>Each stroke is the trail of a speck falling through space. The strokes sit at different depths, so they line up from one direction only: yours. Drag to look from the side.</p></div>
 </div>
 </section>
-<section id="make" hidden>
-<div class="bar top">
-<div class="row wrap"><label class="button main">Choose a font file<input id="file" type="file" accept=".ttf,.otf,.woff,.woff2" class="sr"></label><button id="demo">Watch DejaVu Sans</button><select id="set" aria-label="Characters to solve"><option value="az">a to z</option><option value="all">Letters, digits, punctuation</option></select><label class="tog"><input id="slow" type="checkbox" checked>Slow motion</label><span id="after" hidden><button id="use">Write with it</button></span><button id="save" title="A .json file with every letter's starting positions, velocities and masses, and the rules to replay them">Download spec</button></div>
-<p id="progress">Drop a font anywhere here. Each letter starts as a guess, gets pulled onto its shape by springs, then has to hold it on gravity alone.</p>
+
+<section class="scene" id="gravity" data-figure="gravity">
+<div class="pin">
+<div class="stage"><canvas class="plate off" role="img" aria-label="One pen drawing the letter s while masses sweep past it"></canvas></div>
+<div class="say" data-a><h2>Nothing steers the pen but gravity.</h2><p>This s is one pen and thirteen moving masses. Each mass sweeps past, tugs the pen round its part of the curve, and leaves. <span class="on">Scroll to move time.</span></p></div>
 </div>
-<div class="stage" id="drop"><canvas id="grid" role="img" aria-label="Letters being solved"></canvas></div>
+</section>
+
+<section class="scene" id="solve" data-figure="solve">
+<div class="pin">
+<div class="stage"><canvas class="plate off" role="img" aria-label="A solver turning a scribble into the letter s, step by step"></canvas></div>
+<div class="say" data-a><h2>Every letter is found, not drawn.</h2><p>It starts as a bad guess. Springs hold the pen on the letter while a solver works out where each mass should start. Then the springs let go, and what is left holds on gravity alone.</p></div>
+</div>
+</section>
+
+<section class="flow" id="fonts">
+<div data-a class="pair"><h2>Bring your own font.</h2><p>Seven come ready. Drop in another and your browser solves it, letter by letter, while you watch. <a href="app.html#make">Add a font</a></p></div>
+<ul class="faces">
+<li data-a data-face="0">EB Garamond</li>
+<li data-a data-face="1">Caveat</li>
+<li data-a data-face="2">DejaVu Sans</li>
+<li data-a data-face="3">Grenze Gotisch</li>
+<li data-a data-face="4">Oxanium</li>
+<li data-a data-face="5">Pacifico</li>
+<li data-a data-face="6">Space Mono</li>
+<li data-a data-face="7">😀😻♡♫☕⚓</li>
+</ul>
+</section>
+
+<section class="flow" id="page">
+<div data-a class="pair"><h2>Then read a whole page in it.</h2><p>Open any Wikipedia article and scroll. Lines gather as they arrive, hold while you read, and scatter as they leave. <a href="app.html#read">Read an article</a></p></div>
+<p class="big" data-a>386,587</p>
+<p data-a>moving bodies in the article on gravity.</p>
+<img class="off" src="page.jpg" width="1600" height="900" alt="A page of asterized text, its lower lines still gathering out of loose specks" loading="lazy">
+</section>
+
+<section id="yours" data-figure="yours">
+<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the words with the arrow keys"><canvas class="plate off" role="img" aria-label="Your words, drawn by gravity"></canvas></div>
+<div class="say">
+<h2 data-a>Now write something.</h2>
+<input id="words" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false">
+<p id="lacks" role="status" hidden></p>
+<p data-a class="links"><a href="app.html#write">Open the full tool</a> <a href="discovery.html">See how we found it</a></p>
+</div>
 </section>
 </main>
+<footer class="off"><p>Everything runs in your browser. Fonts you add never leave your computer.</p><nav aria-label="More"><a href="app.html#write">Write</a><a href="app.html#read">Read</a><a href="app.html#make">Add a font</a><a href="discovery.html">Discovery</a></nav></footer>
 <script src="sim.js"></script>
-<script src="fonts.js"></script>
 <script src="ink.js"></script>
 <script src="guise.js"></script>
-<script src="strokes.js"></script>
-<script src="library.js"></script>
-<script src="reel.js"></script>
-<script src="write.js"></script>
 <script src="lines.js"></script>
-<script src="read.js"></script>
-<script src="make.js"></script>
+<script src="scene.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

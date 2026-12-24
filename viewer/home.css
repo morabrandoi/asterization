@@ -1,0 +1,100 @@
+/* data-mode on: the page's own words are drawn by gravity on #sky, exactly where the ordinary type would sit.
+   The type stays in place, see-through, so it can be selected, followed and read aloud. */
+body{transition:background .7s}
+#sky{position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s;pointer-events:none}
+main{position:relative}
+h1{font-size:min(20.4vw,290px);font-weight:400;letter-spacing:-.01em;line-height:1}
+h2{font-size:clamp(36px,4.6vw,68px)}
+.say p,.pair p{max-width:34em}
+.switch{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch i{width:52px;height:30px;border-radius:15px;border:2px solid currentColor;position:relative;transition:background .3s}
+.switch i::after{content:'';position:absolute;inset:4px auto 4px 4px;width:18px;border-radius:50%;background:currentColor;transition:translate .3s}
+.switch input:checked+i::after{translate:22px 0;background:var(--sky)}
+.switch input:checked+i{background:var(--gold);border-color:var(--gold)}
+.switch input:focus-visible+i{outline:3px solid var(--coral);outline-offset:3px}
+.switch input:disabled~i,.switch:has(:disabled){opacity:.5;cursor:default}
+
+/* ---- on ---- */
+[data-mode=on]{color-scheme:dark;background:var(--sky);--edge:max(clamp(20px,6vw,130px),calc(50vw - 900px))}
+[data-mode=on] body{background:var(--sky);color:#f6f1ea;font-size:clamp(21px,1vw + 14px,30px);font-variant-ligatures:none;font-kerning:none}
+[data-mode=on] #sky{opacity:1}
+[data-mode=on] .off{display:none!important}
+[data-mode=on] header{position:fixed;padding-inline:clamp(16px,2.4vw,36px)}
+[data-mode=on] .switch{margin-left:auto}
+[data-mode=on] h1,[data-mode=on] [data-a],[data-mode=on] [data-a] *{color:transparent;text-decoration-color:transparent}
+[data-mode=on] ::selection{background:#7fa8ff55}
+[data-mode=on] [data-a] a:hover{text-decoration-color:#a9e4ff}
+[data-mode=on] .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
+[data-mode=on] .stage{position:absolute;inset:0 0 38%}
+[data-mode=on] [data-drag]{cursor:grab;touch-action:pan-y}
+[data-mode=on] .held{cursor:grabbing}
+[data-mode=on] #hero .stage{inset:0}
+[data-mode=on] #hero{height:100vh;height:100svh}
+[data-mode=on] h1{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.cue{position:absolute;inset:auto 0 5vh;text-align:center;font-size:26px;pointer-events:none}
+[data-mode=on] #how{height:330vh}
+[data-mode=on] #gravity{height:380vh}
+[data-mode=on] #solve{height:360vh}
+[data-mode=on] .scene .say{position:absolute;inset:65% var(--edge) 0;display:grid;grid-template-columns:5fr 6fr;gap:12px 5vw;align-content:start;pointer-events:none}
+[data-mode=on] .flow{padding:22vh var(--edge) 0}
+[data-mode=on] .flow .pair{display:grid;grid-template-columns:5fr 6fr;gap:12px 5vw;align-items:start}
+[data-mode=on] #page{padding-block:26vh 34vh}
+[data-mode=on] .faces li:nth-child(even){text-align:right}
+.big{font-size:min(21vw,300px);line-height:1;letter-spacing:-.01em;margin-top:.12em}
+.big+p{font-size:1.25em}
+[data-mode=on] #yours{position:relative;height:100vh;height:100svh}
+[data-mode=on] #yours .say{position:absolute;inset:58% var(--edge) 0;display:grid;gap:18px;align-content:start}
+[data-mode=on] .links{display:flex;flex-wrap:wrap;gap:4px 36px}
+.faces{list-style:none;margin-top:clamp(28px,6vh,72px)}
+.faces li{font-size:clamp(44px,8.4vw,116px);line-height:1.12;white-space:nowrap}
+[data-face="1"]{font-family:Caveat,cursive}
+[data-face="2"]{font-family:'DejaVu Sans',Verdana,sans-serif}
+[data-face="3"]{font-family:'Grenze Gotisch',serif}
+[data-face="4"]{font-family:Oxanium,sans-serif}
+[data-face="5"]{font-family:Pacifico,cursive}
+[data-face="6"]{font-family:'Space Mono',monospace}
+.faces [data-face="2"],.faces [data-face="4"],.faces [data-face="6"]{font-size:clamp(38px,7vw,96px)}
+#words{font:400 clamp(24px,3vw,36px)/1.2 var(--book);color:inherit;background:none;border:0;border-bottom:2px solid var(--gold);border-radius:0;padding:8px 0;width:min(100%,520px)}
+#words:focus{outline:none;border-color:var(--coral)}
+#lacks{font:400 15px/1.4 var(--ui);opacity:.8}
+
+/* ---- off ---- */
+[data-mode=off] .on{display:none}
+[data-mode=off] :is(h1,h2,p,li,figure,img,.plate,.lead){animation:settle .7s}
+@keyframes settle{from{opacity:0}}
+[data-mode=off] #hero{background:var(--gold);padding:clamp(96px,13vh,160px) var(--edge) clamp(48px,8vh,96px)}
+[data-mode=off] h1{margin-left:-.03em}
+.lead{display:grid;grid-template-columns:5fr 6fr;gap:20px 5vw;margin-top:clamp(28px,5vh,64px);align-items:start}
+.styles{font-size:clamp(28px,2.7vw,40px);line-height:1.2;grid-row:span 2}
+.styles span{white-space:nowrap}
+.act{display:flex;flex-wrap:wrap;gap:12px}
+[data-mode=off] .scene .pin{display:grid;grid-template-columns:6fr 5fr;gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(56px,9vh,112px) var(--edge)}
+[data-mode=off] .scene:nth-of-type(odd) .stage{order:2}
+[data-mode=off] .scene:nth-of-type(odd) .pin{grid-template-columns:5fr 6fr}
+[data-mode=off] .say h2,[data-mode=off] .pair h2{margin-bottom:20px}
+.plate{display:block;width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--sky);touch-action:pan-y}
+[data-mode=off] [data-drag] .plate{cursor:grab}
+[data-mode=off] #fonts{background:#f6f0f8;padding:clamp(64px,10vh,120px) var(--edge)}
+[data-mode=off] .pair{display:grid;grid-template-columns:5fr 6fr;gap:8px 5vw}
+[data-mode=off] .faces{columns:2;column-gap:5vw}
+[data-mode=off] .faces li{font-size:clamp(34px,5vw,72px);line-height:1.5;break-inside:avoid;border-bottom:1px solid #d9cddf}
+[data-mode=off] #page{padding:clamp(64px,10vh,120px) var(--edge)}
+[data-mode=off] .big{font-size:min(17vw,220px);margin-top:.3em}
+#page img{border-radius:14px;margin-top:36px;width:100%}
+[data-mode=off] #yours{background:var(--ink);color:#fff;display:grid;grid-template-columns:5fr 6fr;gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(56px,9vh,112px) var(--edge)}
+[data-mode=off] #yours .stage{order:2}
+[data-mode=off] #yours a{color:#fff}
+[data-mode=off] .links{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:24px}
+@media(max-width:620px){header nav a:not([href^=discovery]){display:none}}
+@media(max-width:760px){
+.lead,.pair,[data-mode] .scene .say,[data-mode] .flow .pair,[data-mode=off] :is(.scene .pin,.scene:nth-of-type(odd) .pin,#yours){grid-template-columns:minmax(0,1fr)!important}
+[data-mode=off] :is(.scene,#yours) .stage{order:0!important}
+[data-mode=on] .stage{inset:0 0 46%}
+[data-mode=on] .scene .say{inset:55% var(--edge) 0}
+[data-mode=off] .faces{columns:1}
+}
+/* no WebGL: nothing to show in the frames */
+[data-plain] .switch i,[data-plain] .scene .stage,[data-plain] #yours{display:none!important}
+[data-plain] .scene .pin{grid-template-columns:minmax(0,1fr)!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

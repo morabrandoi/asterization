@@ -56,7 +56,8 @@ globalThis.Solver = (() => {
     return { q, v, m };
   }
 
-  function problem(full, P, K, n, deep) {
+  // outside: bodies that pull but are not being solved for, such as a word's other letters: { mass, pos }, pos at every step.
+  function problem(full, P, K, n, deep, outside) {
     const dt = 1 / n, N = P + K, H = 7 * K, W = 6 + H, D = 6 * P + H, every = n / 200, T = full.map(p => thin(p, n)), V = T.map(p => slope(p, dt));
     const tan = V.map(v => { const o = new Float64Array(v.length); for (let i = 0; i <= n; i++) { const s = Math.hypot(v[2 * i], v[2 * i + 1]) + 1e-9; o[2 * i] = v[2 * i] / s; o[2 * i + 1] = v[2 * i + 1] / s; } return o; });
     const a = new Float64Array(3 * N), hv = new Float64Array(2 * P), hx = new Float64Array(2 * P), en0 = new Float64Array(P);
@@ -66,14 +67,26 @@ globalThis.Solver = (() => {
     const row = new Float64Array(W), before = new Float64Array(P * W), hr = new Float64Array(H), zero = new Float64Array(W);
     const HH = new Float64Array(D * D), g = new Float64Array(D), own = Array.from({ length: P }, () => new Float64Array(W * W)), ownG = Array.from({ length: P }, () => new Float64Array(W)), hh = new Float64Array(H * H), hg = new Float64Array(H);
 
-    function gravity(q, m, c, deriv) {
+    const tide = new Float64Array(9 * N);              // how the outside pull changes from place to place
+    function gravity(q, m, c, deriv, step) {
       a.fill(0);
+      if (outside) {
+        const { pos, mass } = outside, M = mass.length; tide.fill(0);
+        for (let i = 0; i < N; i++) for (let e = 0, o = 3 * M * step; e < M; e++, o += 3) {
+          const d = [pos[o] - q[3 * i], pos[o + 1] - q[3 * i + 1], pos[o + 2] - q[3 * i + 2]], r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + EPS2, f = mass[e] / (r2 * Math.sqrt(r2));
+          for (let x = 0; x < 3; x++) { a[3 * i + x] += d[x] * f; if (deriv) for (let y = 0; y < 3; y++) tide[9 * i + 3 * x + y] += 3 * f / r2 * d[x] * d[y] - (x === y ? f : 0); }
+        }
+      }
       for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
         const dx = q[3 * j] - q[3 * i], dy = q[3 * j + 1] - q[3 * i + 1], dz = q[3 * j + 2] - q[3 * i + 2], r2 = dx * dx + dy * dy + dz * dz + EPS2, f = 1 / (r2 * Math.sqrt(r2)) * (i >= P ? c : 1), fi = f * m[i], fj = f * m[j];
         a[3 * i] += dx * fj; a[3 * i + 1] += dy * fj; a[3 * i + 2] += dz * fj; a[3 * j] -= dx * fi; a[3 * j + 1] -= dy * fi; a[3 * j + 2] -= dz * fi;
       }
       if (!deriv) return;
       ha.fill(0); pa.fill(0);
+      if (outside) for (let i = 0; i < N; i++) {
+        const [w, A, Q, k] = i < P ? [W, pa, pq, i] : [H, ha, hq, i - P];
+        for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) { const t = tide[9 * i + 3 * x + y], to = (3 * k + x) * w, from = (3 * k + y) * w; for (let j = 0; j < w; j++) A[to + j] += t * Q[from + j]; }
+      }
       if (c > 0) for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) {
         const I = 3 * (P + i), J = 3 * (P + j), dx = q[J] - q[I], dy = q[J + 1] - q[I + 1], dz = q[J + 2] - q[I + 2], r2 = dx * dx + dy * dy + dz * dz + EPS2, f = c / (r2 * Math.sqrt(r2)), w = 3 / r2, mi = m[P + i], mj = m[P + j];
         const ix = 3 * i * H, iy = ix + H, iz = iy + H, jx = 3 * j * H, jy = jx + H, jz = jy + H;
@@ -106,7 +119,7 @@ globalThis.Solver = (() => {
         for (let p = 0; p < P; p++) for (let d = 0; d < 3; d++) { pq[(3 * p + d) * W + d] = 1; pu[(3 * p + d) * W + 3 + d] = 1; }
       }
       const penRow = (p, value) => { cost += value * value; if (deriv) outer(own[p], ownG[p], W, row, value); };
-      film?.(0, q); gravity(q, m, c, deriv);
+      film?.(0, q); gravity(q, m, c, deriv, 0);
       for (let i = 0; i < n; i++) {
         if (k > 0) for (let p = 0; p < P; p++) for (let d = 0; d < 2; d++) {
           const f = -k * (q[3 * p + d] - T[p][2 * i + d]) - damp * (v[3 * p + d] - V[p][2 * i + d]), o = (3 * p + d) * W, s = (2 * p + d) * W;
@@ -115,7 +128,7 @@ globalThis.Solver = (() => {
         }
         add(v, a, dt / 2); add(q, v, dt);
         if (deriv) { add(hu, ha, dt / 2); add(hq, hu, dt); add(pu, pa, dt / 2); add(pq, pu, dt); if (k > 0) add(sx, sv, dt); }
-        add(hx, hv, dt); gravity(q, m, c, deriv); add(v, a, dt / 2);
+        add(hx, hv, dt); gravity(q, m, c, deriv, i + 1); add(v, a, dt / 2);
         if (deriv) { add(hu, ha, dt / 2); add(pu, pa, dt / 2); }
         film?.(i + 1, q);
         for (let p = 0; p < P; p++) {
@@ -263,5 +276,5 @@ globalThis.Solver = (() => {
     for (let i = 1; !best || now() < end; i++) if (keep(yield* stack(p, { end, seed: seed + 100 * i, now }), p)) break;
     return done();
   }
-  return { solve, problem, guess, judge, halve, stack, strain, STAGE };
+  return { solve, problem, guess, judge, halve, stack, strain, thin, unpack, STAGE };
 })();

@@ -14,6 +14,12 @@ make view                                    # open the site at http://localhost
 
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
+- **Home** (`index.html`). A demo of itself. With *Asterize* on, every line of the page is drawn by gravity and scrolling moves the story along. Switch it off and the same page is an ordinary one, set in the same typeface. `viewer/home.js` finds each line where the browser laid it out and draws over it, so the text can still be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.
+- **Discovery** (`discovery.html`). How this came to work: masses as control points, the optimizer, solving time against word length, dead ends. Its figures run the real engine.
+- **The app** (`app.html`) has the three tools below.
+
+`viewer/demo.json` holds the recorded solve and the one-gravity word those pages show. `node tools/demo.mjs` makes it again in under a minute.
+
 - **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on. *Emoji* opens every symbol there is; they work with any font.
 - **Read.** Open any Wikipedia article. *Scroll to animate* makes scrolling time: lines gather at the bottom of the screen, hold while you read, and scatter at the top. *Whole page at once* puts every line on one clock with Play and a scrubber. The masses stay in view while you read unless you check *Hide masses while reading*. *One gravity for the whole page* makes every body in the article pull on every other before and after the writing. Links work.
 - **Add a font.** Drop in a font file and watch every letter being solved. a to z takes 10 seconds to 2 minutes on a 10-core M5 depending on the font, longer with *Slow motion* on. The result is remembered in that browser. *Download spec* saves the chosen font as the file described below.
@@ -37,7 +43,7 @@ Color is distance from the viewer: gold is near, coral is far, and it blends smo
 | While writing (one *writing-time*) | Private: each letter feels only its own masses |
 | After | Shared again |
 
-The start of writing is the only state that is solved. Everything earlier is that state run backwards in shared gravity, so flying forward from the distant past really does arrive at the words. This works because the stepping method (leapfrog) is time-reversible. Private gravity is the one concession: solving a whole sentence in one gravity is the open moonshot. On an article, "shared" means one line of text, usually hundreds of bodies, unless *One gravity for the whole page* is on.
+The start of writing is the only state that is solved. Everything earlier is that state run backwards in shared gravity, so flying forward from the distant past really does arrive at the words. This works because the stepping method (leapfrog) is time-reversible. Private gravity is the one concession: solving a whole sentence in one gravity works (see Next) but is not in the app yet. On an article, "shared" means one line of text, usually hundreds of bodies, unless *One gravity for the whole page* is on.
 
 A whole article is a few hundred thousand bodies, far too many to add up pair by pair. `viewer/crowd.js` sorts them into a tree so that a distant clump pulls as one body (Barnes–Hut), which cuts about 340,000 pulls per body to about 500, typically within 3% of the exact answer. The page is split between parallel workers that swap outlines of their bodies at every step. It still runs exactly backwards, because the pull depends only on where the bodies are.
 
@@ -88,10 +94,10 @@ The six added fonts and the emoji were solved with the browser solver.
 
 - **Ink width from speed.** A slow pen pools, a fast one thins. Choosing pen speed from `thickness` would let thick-thin fonts come out of the motion itself.
 - **Closer to the font.** Letters typically sit within 0.05% of x-height of their centre line, but corners are rounded and strokes stop at centre lines.
-- **One gravity all the time, writing included.** Tried and feasible, not built in yet. Solving a word's letters all together works but gets slow quickly (5, 22, 55 and 257 seconds of processor time for 1, 2, 3 and 4 letters; 5 letters had not finished after 310). Much faster: start from the letters already solved, set neighbours about 12 x-heights apart in depth, which the front view cannot see, and re-solve each letter against the others' moving pull, a few rounds. That solved a 35-letter sentence in half a minute. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
+- **One gravity all the time, writing included.** Works for whole words (`tools/word.mjs`, shown on the Discovery page) but is not in the app yet. Solving a word's letters all together gets slow quickly: 6, 42, 58, 175, 287 and 723 seconds of processor time for 1 to 6 letters (the middle of three runs, except one run of 6), and 7 letters had not finished after 945. Much faster: start from the letters already solved, set them 12 x-heights apart in depth, which the front view cannot see, and re-solve each against the others' moving pull, a few rounds. That joins a 35-letter sentence in 14 seconds. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
 
 ## Tests
 
-`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, and that the whole-page gravity agrees with adding up every pair.
+`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that every word on the home page has a shape in its typeface, and that the whole-page gravity agrees with adding up every pair.
 
 DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`), and so do the emoji. The other six are under the SIL Open Font License 1.1 (`viewer/fonts/LICENSE_*`), as are the asterized versions of them here. Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

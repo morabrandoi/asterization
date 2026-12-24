@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Discovery: how Asterize was found</title>
+<meta name="description" content="How we got free-falling bodies to write: masses that cross the page like control points, a Levenberg-Marquardt solver with springs that let go, and how solving time grows with the length of a word.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22' stroke='%23ffb066' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Sora:wght@400;600&display=swap">
+<link rel="stylesheet" href="plain.css">
+<link rel="stylesheet" href="discovery.css">
+</head>
+<body>
+<header>
+<a class="mark" href="./">Asterize</a>
+<nav aria-label="Pages"><a href="./">Home</a><a href="discovery.html" aria-current="page">Discovery</a><a href="app.html#write">Open the app</a></nav>
+</header>
+<main>
+<div class="top">
+<h1>How we got gravity to write</h1>
+<p>Asterize draws letters with bodies in free fall. Nobody steers them. Each letter is a set of starting positions, velocities and masses, and gravity does the rest. This is how that came to work, dead ends included.</p>
+<nav class="toc" aria-label="On this page"><a href="#depth">Masses as control points</a><a href="#solver">The optimizer</a><a href="#words">Solving time by word length</a><a href="#hard">Letters that would not solve</a><a href="#pages">Whole pages</a><a href="#dead">Dead ends</a><a href="#open">Still open</a></nav>
+</div>
+
+<section id="start">
+<h2>It began as a sandbox that ignored the letters</h2>
+<p>The first version was flat. One pen drifted among one to five fixed bodies and left a trail. It could load a font and show it, but the letter's shape never touched the motion.</p>
+<p>So we set three rules. Nothing may stand still. Nothing may steer the pen except gravity. And the letters only have to read from one direction, which turned out to be the rule that made the others possible.</p>
+</section>
+
+<section id="depth">
+<h2>Send a mass through the page and it works like a control point</h2>
+<p>A mass that stays on the page pulls on the whole stroke, all the time. Move it to fix one curve and you break the others. So we used the direction nobody sees. Each mass flies in from in front of the page or behind it, crosses close to the pen at a chosen moment, and leaves out the other side.</p>
+<p>Because gravity fades with the square of distance, that crossing is a short pulse. Across the 1,076 masses in asterized EB Garamond, the typical one gives half of its sideways pull in 9% of the writing time, and 80% in 22%. Where it crosses sets the direction of the tug, when it crosses sets which part of the stroke bends, and its mass and speed set how hard and how briefly.</p>
+<figure id="cross">
+<canvas id="plane" tabindex="0" role="group" aria-label="The letter s with the points where masses cross the page. Arrow keys move the chosen point, Enter picks the next one."></canvas>
+<canvas id="pulses" role="img" aria-label="How hard each mass pulls on the pen over the writing time. Each one is a short pulse."></canvas>
+<div class="tools"><label>Time <input id="when" type="range" min="0" max="1" step="0.002" value="1"></label><button id="reset">Put them back</button></div>
+<figcaption>Drag a blue point. That mass now crosses the page somewhere else and the whole letter is flown again. Below, each mass's pull on the pen over time, in the order they cross.</figcaption>
+</figure>
+<p>There is one difference from the control points in a drawing program. There, a point bends only its own stretch of the curve. Here the <em>pull</em> is brief, but it changes the pen's speed, so everything drawn afterwards shifts too. Nudge a crossing by 5% of the letter's height and the pen moves by 1% or less until that mass is almost there, then drifts off by anywhere from 2% to 60% by the end of the stroke. The masses also pull on each other. That is why they have to be solved together.</p>
+</section>
+
+<section id="solver">
+<h2>The optimizer is Levenberg–Marquardt, with springs that let go</h2>
+<p>Every pen has 6 unknowns: where it starts and how fast it is going. Every mass has 7: where it crosses the page, when, its velocity, and the logarithm of its mass. The s below is one pen and thirteen masses, so the solver is looking for 97 numbers.</p>
+<p>At 200 moments along the stroke it measures how far the pen is off the line and whether it is heading the right way, with small penalties for lagging, for masses that come too close to each other, and for masses that grow too large. Then it takes a Levenberg–Marquardt step. That is a least-squares method that leaps when its predictions are good and creeps when they are not: after a step that helps, the damping drops to a fifth, and after one that does not, it goes up five times and tries again.</p>
+<p>Two things made that work here.</p>
+<p><b>The derivative is flown too.</b> The solver needs to know how every unknown affects every point of the stroke. Instead of flying the letter again for each unknown, it carries those sensitivities along in the same flight, using the same time steps. One pass gives all of them.</p>
+<p><b>The springs do the job first.</b> From a bad guess, gravity alone is hopeless: a small change early on throws the pen anywhere. So springs hold the pen on the letter while the masses learn to make the springs unnecessary. The masses' pull on each other is turned up from nothing to full. Then the springs are loosened from a stiffness of 400 to 100, 30, 10, 3 and finally nothing.</p>
+<figure id="film">
+<canvas id="frame" role="img" aria-label="What the masses would draw on their own at the chosen step of the solve"></canvas>
+<svg id="error" role="img" aria-label="Average distance from the line at each step, falling from about 40% of x‑height to about 0.2%"></svg>
+<div class="tools"><button id="run">Play</button><label>Step <input id="step" type="range" min="0" max="1" step="1" value="0"></label><output id="stage"></output></div>
+<figcaption>A recorded solve. The yellow line is what the masses would draw if the springs vanished at that step. Blue points are where masses cross the page. Red lines show how far off the pen still is.</figcaption>
+</figure>
+<p>The first guess is simple: one mass for every 36° the stroke turns, on the inside of the bend, timed to pass as the pen gets there. A letter is accepted only if it averages within 0.4% of x‑height of its line, never strays more than 2%, and still does so when flown again with time steps eight times finer.</p>
+<p>Before the springs, 2 of our last 16 attempts at a single s worked. With them, 67 of DejaVu Sans's first 68 characters solved on the first try, and the last one on a retry.</p>
+</section>
+
+<section id="back">
+<h2>Then play it from before the beginning</h2>
+<p>Only the instant when writing starts is solved. Everything earlier is that instant run backwards. The time-stepping method, leapfrog, is reversible, so flying forward again from the distant past really does arrive at the word. In our first test the round trip came back within about a trillionth of a letter's height. The old sandbox's method missed by 6% to 57%.</p>
+<p>Two solved letters side by side pulled each other about 0.6 letter heights out of shape. Our first answer was to let every body pull on every other before and after the writing, but give each letter its own gravity while it is being written. The app still works that way.</p>
+</section>
+
+<section id="words">
+<h2>One gravity for a whole word: slow all at once, quick one letter at a time</h2>
+<p>We wanted to drop that exception. The direct way is to solve every letter of a word together. It works, but each letter adds unknowns, and each unknown makes every step slower.</p>
+<figure id="growth">
+<div class="legend"><span><i style="--c:#d8432e"></i>All letters at once</span><span><i style="--c:#2a63c9"></i>One letter at a time, then joined</span></div>
+<div class="plot"><svg id="chart" tabindex="0" role="img" aria-label="Solving time against letters in the word. The table below has every number."></svg><div id="tip" hidden></div></div>
+<figcaption>DejaVu Sans, using the first letters of “wordsmith”. Open circles are single runs from different first guesses, and the red line follows the middle one. Six letters were run once. We stopped seven after 16 minutes. The blue line counts solving each letter alone as well as joining them.</figcaption>
+<details><summary>Every number in the chart</summary><div class="wide"><table id="times"></table></div></details>
+</figure>
+<p>All at once, time grows with about the 2.5th power of the length: twice the letters, more than five times the wait. Six letters took 12 minutes. One letter at a time, the same six took 28 seconds, and each further letter adds only its own few seconds.</p>
+<p>The quick way starts from letters that already work alone. It gives every letter its own depth, 12 x‑heights from the next, which the front view cannot show, so they feel each other only faintly. Then it goes round the word a few times, adjusting each letter to the others' moving pull. Once a font's letters are solved, joining them took 14 seconds for a sentence of 35 letters.</p>
+<p>The catch is depth. Neighbors need at least 4 x‑heights between them, and at 0 or 1 it fails. Long sentences end up very deep. Turn this one and you will see.</p>
+<figure id="one">
+<canvas id="word" tabindex="0" role="img" aria-label="The word asterization, solved in one gravity. Drag or use the arrow keys to turn it."></canvas>
+<figcaption>“asterization” as 173 bodies in a single gravity from start to finish, writing included. Drag sideways: the picture zooms out to fit the letters, strung out over 132 x‑heights of depth.</figcaption>
+</figure>
+</section>
+
+<section id="hard">
+<h2>Some letters would not solve</h2>
+<p>When we added six fonts, 15 of their 552 characters failed, among them M, &amp;, Q and several Pacifico capitals. Each had a stroke that asked too much of one pen. The fix was to share it: two pens covering half the stroke each move half as fast, and need only a quarter of the pull.</p>
+<p>Emoji were worse. 60 of the first 99 failed, because the heavy masses that swing a pen around a face also drag its eyes off course. Depth solved that too. We solve a face up to four pens at a time, set the parts 8 x‑heights apart where they barely feel each other, then adjust everything together until it holds in one gravity. Turn a face sideways in the app and it comes apart into layers.</p>
+</section>
+
+<section id="pages">
+<h2>A whole page is 386,587 bodies</h2>
+<p>That is Wikipedia's article on gravity. Adding up every pair would be about 387,000 pulls on each body at every step. Instead we sort the bodies into a tree, so a distant clump pulls as one (the Barnes–Hut method). That leaves about 500 pulls each and is typically within 3% of the exact answer.</p>
+<p>A page is wide and flat, so run backwards it began as a sheet instead of a cloud. We added 90 free masses to every line, which filled the space but left the pens in a thin layer: the extra pull comes from both sides and cancels out, even with masses 40 times heavier. What worked was letting each letter drift in depth, which the front view cannot show. The pens now start about 11 units deep instead of 1.4.</p>
+</section>
+
+<section id="dead">
+<h2>Dead ends, and what replaced them</h2>
+<div class="wide"><table class="stack"><thead><tr><th>What we tried</th><th>What happened</th><th>What we kept</th></tr></thead><tbody>
+<tr><td>Masses fixed on the page</td><td>The letter's shape never mattered</td><td>Masses that cross it once and leave</td></tr>
+<tr><td>Solving in free flight from the first guess</td><td>2 of the last 16 attempts worked</td><td>Springs that hold, then let go</td></tr>
+<tr><td>Solved letters side by side</td><td>Knocked each other 0.6 letter heights out of shape</td><td>Private gravity while writing, or distance in depth</td></tr>
+<tr><td>Every letter of a word at once</td><td>12 minutes for six letters</td><td>One letter at a time, then joined</td></tr>
+<tr><td>Reusing the same five depths along a phrase</td><td>A 21-letter phrase would not hold</td><td>A depth of its own for every letter</td></tr>
+<tr><td>Extra masses to lift a page off its plane</td><td>Their pulls cancelled out</td><td>A drift in depth for each letter</td></tr>
+<tr><td>Solid symbols such as ★ and ☯</td><td>Thinned to spokes, or a blob</td><td>Symbols drawn in outline</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="open">
+<h2>Still open</h2>
+<ul>
+<li><b>Ink that varies.</b> A slow pen should pool and a fast one thin out. Then thick and thin strokes could come from the motion itself.</li>
+<li><b>One gravity in the app.</b> The whole-word method works but is not built in yet.</li>
+<li><b>Sharper corners.</b> A body in free fall cannot turn a true corner, so strokes are split there and small ones are rounded.</li>
+</ul>
+<p class="act"><a class="button main" href="app.html#write">Write something</a><a class="button" href="./">Back to the home page</a></p>
+</section>
+</main>
+<footer><p>Lengths are in x‑heights, the height of a lowercase x. Times are processor time on one core of an Apple M5.</p><nav aria-label="More"><a href="app.html#write">Write</a><a href="app.html#read">Read</a><a href="app.html#make">Add a font</a></nav></footer>
+<script src="sim.js"></script>
+<script src="ink.js"></script>
+<script src="guise.js"></script>
+<script src="scene.js"></script>
+<script src="discovery.js"></script>
+</body>
+</html>

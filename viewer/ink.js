@@ -36,11 +36,11 @@ globalThis.Ink = canvas => {
   let W = 1, H = 1, dpr = 1;
   return {
     GOLD: '#ffd36b', CORAL: '#ff6d5e',
-    pack(n) { const buf = new ArrayBuffer(20 * n), f = new Float32Array(buf), u = new Uint8Array(buf); let k = 0; return { put(x, y, z, t, joined, size = 1, pair = 0) { f[5 * k] = x; f[5 * k + 1] = y; f[5 * k + 2] = z; f[5 * k + 3] = t; u[20 * k + 16] = joined ? 255 : 0; u[20 * k + 17] = Math.min(255, size * 64); u[20 * k + 18] = pair ? 255 : 0; k++; }, get buffer() { return buf; }, get count() { return k; } }; },
+    canvas, pack: Ink.pack,
     strip(buffer, count, live) { const id = live?.id ?? gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, id); gl.bufferData(gl.ARRAY_BUFFER, buffer, live ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return { id, count }; },
     free(s) { gl.deleteBuffer(s.id); },
-    begin(sky) {
-      const r = canvas.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    begin(sky, size) {                              // size: { width, height } for a canvas that is not on the page
+      const r = size ?? canvas.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h); const c = rgb(sky); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3fv(U.sky, c); gl.uniform2f(U.res, w, h); return { W, H };
     },
     // Lengths in CSS pixels; x, y is the point the camera turns about, dx, dy the strip's offset from it.
@@ -54,6 +54,8 @@ globalThis.Ink = canvas => {
     },
   };
 };
+// Points for a strip, to be filled one by one.
+Ink.pack = n => { const buf = new ArrayBuffer(20 * n), f = new Float32Array(buf), u = new Uint8Array(buf); let k = 0; return { put(x, y, z, t, joined, size = 1, pair = 0) { f[5 * k] = x; f[5 * k + 1] = y; f[5 * k + 2] = z; f[5 * k + 3] = t; u[20 * k + 16] = joined ? 255 : 0; u[20 * k + 17] = Math.min(255, size * 64); u[20 * k + 18] = pair ? 255 : 0; k++; }, get buffer() { return buf; }, get count() { return k; } }; };
 // Drag to turn the camera; let go and it springs back to head-on.
 globalThis.Tilt = (el, { onGrab = () => {}, onTap = () => {}, sideways = false } = {}) => {
   const s = { yaw: 0, pitch: 0, held: null }, soft = (x, lim) => lim * Math.tanh(x / lim); let vy = 0, vp = 0;

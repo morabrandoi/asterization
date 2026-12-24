@@ -5,6 +5,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.45 Sora,system-
 [hidden]{display:none!important}
 header{display:flex;gap:8px 22px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line)}
 h1{margin:0;font-size:20px;font-weight:600}
+h1 a{color:inherit;text-decoration:none}
 nav{display:flex;gap:4px;margin-right:auto}
 nav a{color:var(--soft);text-decoration:none;padding:9px 12px;border-radius:8px;min-height:44px;display:grid;place-items:center;white-space:nowrap}
 nav a:hover{color:var(--ink)}
@@ -49,4 +50,4 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--gold);backg
 #scroll{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y;outline-offset:-3px;user-select:none}
 #drop.over{outline:3px dashed var(--gold);outline-offset:-12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
-@media(max-width:620px){header{flex-wrap:wrap;padding:8px 14px}nav{order:3;width:100%}nav a{flex:1;padding-inline:6px}#font{margin-left:auto;max-width:58vw}.bar{padding-inline:14px}#make .wrap>*{flex:1 1 auto}.seg{flex:1 1 100%}.seg button{flex:1}.wide{display:none}}
+@media(max-width:620px){header{flex-wrap:wrap;padding:8px 14px}nav{order:3;width:100%}nav a{flex:auto;padding-inline:6px;font-size:15px}#font{margin-left:auto;max-width:58vw}.bar{padding-inline:14px}#make .wrap>*{flex:1 1 auto}.seg{flex:1 1 100%}.seg button{flex:1}.wide{display:none}}

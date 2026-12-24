@@ -44,17 +44,19 @@ globalThis.Solver = (() => {
     return { th: Float64Array.from(th.concat(...rows)), K: rows.length, P };
   }
 
-  function unpack(th, P, K) {
+  // deep: how far back each pen and mass sits. The front view cannot see it, so a solution may be spread out in depth.
+  function unpack(th, P, K, deep) {
     const N = P + K, q = new Float64Array(3 * N), v = new Float64Array(3 * N), m = new Float64Array(N);
     for (let p = 0; p < P; p++) { m[p] = PEN; for (let d = 0; d < 3; d++) { q[3 * p + d] = th[6 * p + d]; v[3 * p + d] = th[6 * p + 3 + d]; } }
     for (let k = 0; k < K; k++) {
       const h = 6 * P + 7 * k, b = P + k, t = th[h + 2]; m[b] = Math.exp(th[h + 6]);
       for (let d = 0; d < 3; d++) { v[3 * b + d] = th[h + 3 + d]; q[3 * b + d] = (d < 2 ? th[h + d] : 0) - th[h + 3 + d] * t; }
     }
+    if (deep) for (let b = 0; b < N; b++) q[3 * b + 2] += deep[b];
     return { q, v, m };
   }
 
-  function problem(full, P, K, n) {
+  function problem(full, P, K, n, deep) {
     const dt = 1 / n, N = P + K, H = 7 * K, W = 6 + H, D = 6 * P + H, every = n / 200, T = full.map(p => thin(p, n)), V = T.map(p => slope(p, dt));
     const tan = V.map(v => { const o = new Float64Array(v.length); for (let i = 0; i <= n; i++) { const s = Math.hypot(v[2 * i], v[2 * i + 1]) + 1e-9; o[2 * i] = v[2 * i] / s; o[2 * i + 1] = v[2 * i + 1] / s; } return o; });
     const a = new Float64Array(3 * N), hv = new Float64Array(2 * P), hx = new Float64Array(2 * P), en0 = new Float64Array(P);
@@ -95,7 +97,7 @@ globalThis.Solver = (() => {
 
     // Cost, and with deriv the Gauss-Newton matrix and gradient. film collects positions for drawing.
     function fly(th, ref, c, k, fit, deriv, film) {
-      const { q, v, m } = unpack(th, P, K), damp = 2 * Math.sqrt(k); let cost = 0;
+      const { q, v, m } = unpack(th, P, K, deep), damp = 2 * Math.sqrt(k); let cost = 0;
       hv.fill(0); hx.fill(0);
       if (deriv) {
         for (const x of [hq, hu, pq, pu, sv, sx, HH, g, hh, hg, before]) x.fill(0);
@@ -126,7 +128,7 @@ globalThis.Solver = (() => {
           }
           en0[p] = en; if (deriv && line) for (let w = 0; w < W; w++) before[p * W + w] = pq[Y + w] * tx - pq[X + w] * ty;
           if (k > 0 && (i + 1) % every === 0) for (let d = 0; d < 2; d++) { if (deriv) row.set(sx.subarray((2 * p + d) * W, (2 * p + d + 1) * W)); penRow(p, hx[2 * p + d]); }
-          if (i % (n / 60) === 0) { for (let w = 0; deriv && w < W; w++) row[w] = 0.01 * pq[Y + W + w]; penRow(p, 0.01 * q[3 * p + 2]); }
+          if (i % (n / 60) === 0) { for (let w = 0; deriv && w < W; w++) row[w] = 0.01 * pq[Y + W + w]; penRow(p, 0.01 * (q[3 * p + 2] - (deep ? deep[p] : 0))); }
           if (i === n - 1) for (let d = 0; d < 2; d++) { const s = 2 * fit; for (let w = 0; deriv && w < W; w++) row[w] = s * pq[(3 * p + d) * W + w]; penRow(p, s * (d ? ey : ex)); }
         }
         if (i % every === 0) {                                                       // keep masses off each other and off the pens
@@ -190,8 +192,8 @@ globalThis.Solver = (() => {
     pull(); put(0, q);
     for (let i = 1; i <= n * times; i++) { for (let d = 0; d < 3 * N; d++) { v[d] += dt / 2 * a[d]; q[d] += dt * v[d]; } pull(); for (let d = 0; d < 3 * N; d++) v[d] += dt / 2 * a[d]; if (i % times === 0) put(i / times, q); }
   }
-  function judge(th, paths, P, K) {
-    const n = 600, T = paths.map(p => thin(p, n)), start = unpack(th, P, K), a = new Float64Array(3 * P * (n + 1)); let sum = 0, worst = 0, slip = 0;
+  function judge(th, paths, P, K, deep) {
+    const n = 600, T = paths.map(p => thin(p, n)), start = unpack(th, P, K, deep), a = new Float64Array(3 * P * (n + 1)); let sum = 0, worst = 0, slip = 0;
     drift(start.q.slice(), start.v.slice(), start.m, n, 1, (i, q) => a.set(q.subarray(0, 3 * P), 3 * P * i));
     drift(start.q.slice(), start.v.slice(), start.m, n, 8, (i, q) => {
       for (let p = 0; p < P; p++) {
@@ -201,33 +203,65 @@ globalThis.Solver = (() => {
       }
     });
     const rms = Math.sqrt(sum / (P * (n + 1)));
-    return { ...start, pens: P, rms, worst, drift: slip, ok: rms < GOOD.rms && worst < GOOD.worst && slip < GOOD.drift };
+    return { ...start, th, pens: P, rms, worst, drift: slip, ok: rms < GOOD.rms && worst < GOOD.worst && slip < GOOD.drift };
   }
 
-  // Generator. Yields { stage, spring, tries, frames, pens, path } where path holds every body at `frames` + 1 moments.
-  function* solve(paths, { budget = 240, seed = 0, now = () => performance.now() / 1000 } = {}) {
-    const t0 = now(), end = t0 + budget, P = paths.length, FR = 60; let best = null, tries = 0;
+  // What to show: not the pens on their springs, but what these masses would draw right now on gravity alone.
+  const FR = 60, look = (prob, n, stage, P, N, tries) => (th, c, k) => { const path = new Float32Array(3 * N * (FR + 1)); let f = 0; prob.fly(th, th, 1, 0, 1, false, (i, q) => { if (i * FR >= f * n) path.set(q, 3 * N * f++); }); return { stage, spring: k, coupling: c, tries, frames: FR, pens: P, path }; };
+
+  // Solve these paths as they are, from fresh guesses until one holds or time runs out.
+  function* attempt(paths, { end, seed, now }) {
+    const P = paths.length; let best = null, tries = 0;
     while (!best || (!best.ok && now() < end)) {
       const rnd = random(1000 * seed + tries), g = guess(paths.map(p => thin(p, 600)), rnd, [0.18, 0.15, 0.2, 0.12][tries % 4], [6, 8, 5, 11, 7][tries % 5]), K = g.K, N = P + K;
       tries++;
       const rough = problem(paths, P, K, 400), fine = problem(paths, P, K, 600); let limit = end;
-      const late = () => now() > limit;
-      // What to show: not the pens on their springs, but what these masses would draw right now on gravity alone.
-      const look = (prob, n, stage) => (th, c, k) => { const path = new Float32Array(3 * N * (FR + 1)); let f = 0; prob.fly(th, th, 1, 0, 1, false, (i, q) => { if (i * FR >= f * n) path.set(q, 3 * N * f++); }); return { stage, spring: k, coupling: c, tries, frames: FR, pens: P, path }; };
-      let th = g.th; const first = g.th, meet = look(rough, 400, STAGE.MEET); yield meet(th, 0, 0);
-      let r = yield* improve(rough, th, first, 0, 400, 1, 12, 1e-3, late, look(rough, 400, STAGE.HOLD)), c = 0, dc = 0.15, stuck = 0;
+      const late = () => now() > limit, show = (prob, n, stage) => look(prob, n, stage, P, N, tries);
+      const th = g.th, first = g.th, meet = show(rough, 400, STAGE.MEET); yield meet(th, 0, 0);
+      let r = yield* improve(rough, th, first, 0, 400, 1, 12, 1e-3, late, show(rough, 400, STAGE.HOLD)), c = 0, dc = 0.15, stuck = 0;
       while (c < 1 && stuck < 6 && !late()) {
-        const nc = Math.min(1, c + dc), next = yield* improve(rough, r.th, first, nc, 400, 1, 5, 1e-3, late, look(rough, 400, STAGE.HOLD));
+        const nc = Math.min(1, c + dc), next = yield* improve(rough, r.th, first, nc, 400, 1, 5, 1e-3, late, show(rough, 400, STAGE.HOLD));
         if (next.cost < Math.max(4 * r.cost, 0.05)) { r = next; c = nc; dc *= 1.6; stuck = 0; } else { dc /= 2.5; stuck++; }
       }
       if (c < 1) { best ??= { ...judge(r.th, paths, P, K) }; continue; }
-      for (const k of [100, 30, 10, 3]) r = yield* improve(rough, r.th, r.th, 1, k, 1, 10, 1e-2, late, look(rough, 400, STAGE.LOOSEN));
-      r = yield* improve(fine, r.th, r.th, 1, 0, 1, 25, 1e-2, late, look(fine, 600, STAGE.FREE));
+      for (const k of [100, 30, 10, 3]) r = yield* improve(rough, r.th, r.th, 1, k, 1, 10, 1e-2, late, show(rough, 400, STAGE.LOOSEN));
+      r = yield* improve(fine, r.th, r.th, 1, 0, 1, 25, 1e-2, late, show(fine, 600, STAGE.FREE));
       limit = Math.max(end, now() + 10);
-      r = yield* improve(fine, r.th, r.th, 1, 0, 5, 40, 3e-3, late, look(fine, 600, STAGE.FREE));
+      r = yield* improve(fine, r.th, r.th, 1, 0, 5, 40, 3e-3, late, show(fine, 600, STAGE.FREE));
       const s = judge(r.th, paths, P, K); if (!best || s.rms < best.rms) best = s;
     }
-    return { ...best, tries, seconds: now() - t0 };
+    return { ...best, tries };
   }
-  return { solve, problem, guess, judge, STAGE };
+
+  // ---- shapes too hard to solve in one go ----
+  // How hard a stroke pulls on its pen: the typical acceleration it asks for.
+  const strain = p => { const n = p.length / 2 - 1, h = n / 40, A = slope(slope(thin(p, 40), 1 / 40), 1 / 40); let s = 0; for (let i = 4; i < A.length - 4; i++) s += A[i] ** 2; return Math.sqrt(s / 37); };
+  // Two pens covering half a stroke each move half as fast and need a quarter of the pull.
+  function halve(paths) {
+    const e = paths.map(strain), i = e.indexOf(Math.max(...e)), p = paths[i], n = p.length / 2 - 1, m = 2 * (n >> 1);
+    return [...paths.slice(0, i), thin(p.slice(0, m + 2), n), thin(p.slice(m), n), ...paths.slice(i + 1)];
+  }
+  // Solve a crowded shape a few pens at a time, line the parts up one behind the other, where they barely feel each
+  // other, then adjust everything together until it holds in one gravity.
+  function* stack(paths, { end, seed, now, few = 4, gap = 8 }) {
+    const order = paths.map(p => [strain(p), p]).sort((a, b) => b[0] - a[0]).map(x => x[1]), count = Math.ceil(order.length / few), parts = Array.from({ length: count }, (_, i) => order.slice(Math.round(i * order.length / count), Math.round((i + 1) * order.length / count)));
+    const got = []; for (const part of parts) { const s = yield* attempt(part, { end: Math.min(end, now() + 25), seed: seed + 17 * got.length, now }); if (!s.ok) return { ...s, rms: 9 }; got.push(s); }
+    const P = order.length, K = got.reduce((s, g) => s + g.m.length - g.pens, 0), pens = [], heavy = [], back = [[], []];
+    got.forEach((g, i) => { const z = gap * (i - (count - 1) / 2); pens.push(...g.th.subarray(0, 6 * g.pens)); heavy.push(...g.th.subarray(6 * g.pens)); back[0].push(...Array(g.pens).fill(z)); back[1].push(...Array(g.m.length - g.pens).fill(z)); });
+    const th = Float64Array.from(pens.concat(heavy)), deep = back.flat(), all = problem(order, P, K, 600, deep), show = look(all, 600, STAGE.FREE, P, P + K, 1), limit = Math.max(end, now() + 15), late = () => now() > limit;
+    let r = { th }; r = yield* improve(all, r.th, r.th, 1, 0, 1, 12, 1e-2, late, show); r = yield* improve(all, r.th, r.th, 1, 0, 5, 25, 3e-3, late, show);
+    return { ...judge(r.th, order, P, K, deep), paths: order };
+  }
+
+  // Generator. Yields { stage, spring, tries, frames, pens, path } where path holds every body at `frames` + 1 moments.
+  // Returns the solution, with the `paths` its pens follow: hard shapes come back with more pens than they went in with.
+  function* solve(paths, { budget = 240, seed = 0, now = () => performance.now() / 1000 } = {}) {
+    const t0 = now(), end = t0 + budget; let best = null, tries = 0;
+    const keep = (s, p) => { tries += s.tries ?? 1; if (!best || s.ok > best.ok || (s.ok === best.ok && s.rms < best.rms)) best = { paths: p, ...s }; return best.ok; }, done = () => ({ ...best, tries, seconds: now() - t0 });
+    let p = paths; if (paths.length <= 6) for (const part of [0.2, 0.15, 0.15]) { if (keep(yield* attempt(p, { end: now() + part * budget, seed, now }), p)) return done(); p = halve(p); }
+    p = paths; while (Math.max(...p.map(strain)) > 12 && p.length < 2 * paths.length) p = halve(p);
+    for (let i = 1; !best || now() < end; i++) if (keep(yield* stack(p, { end, seed: seed + 100 * i, now }), p)) break;
+    return done();
+  }
+  return { solve, problem, guess, judge, halve, stack, strain, STAGE };
 })();

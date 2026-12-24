@@ -19,7 +19,8 @@
 <section id="write">
 <div class="stage"><canvas id="sky" tabindex="0" role="img" aria-label="Particle trails that line up into the typed words"></canvas><p class="note" id="note">Drag to look from the side. Let go and it swings back.</p></div>
 <div class="bar">
-<div class="row"><input id="text" type="text" value="asterized" maxlength="48" aria-label="Words to write" autocomplete="off" spellcheck="false"></div>
+<div class="row"><input id="text" type="text" value="asterized" maxlength="48" aria-label="Words to write" autocomplete="off" spellcheck="false"><button id="emoji" aria-expanded="false" aria-controls="faces">Emoji</button></div>
+<div class="row" id="faces" role="group" aria-label="Emoji to add" hidden></div>
 <div class="row"><button id="play">Pause</button><div class="scrub"><input id="time" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Time"><i id="mark"></i></div><label class="tog"><input id="masses" type="checkbox" checked>Masses</label></div>
 </div>
 </section>

@@ -34,7 +34,11 @@ for (const font of fonts) {
     }
   });
   test(`${font.font}: no body stands still, none is pinned`, () => {
-    for (const c of chars) font.glyphs[c].v.forEach(([x, y, z], i) => assert.ok(Math.hypot(x, y, z) > 0.05, `${c} body ${i}`));
+    for (let i = 0; i < chars.length; i += 8) {                 // how far each travels while writing: a pen may turn on the spot for an instant
+      const F = Sim.finish(Sim.run(chars.slice(i, i + 8).join(''), font)), zero = Math.round(-F.t0 * F.per), far = new Float64Array(F.n);
+      for (let k = zero; k < zero + F.per; k++) for (let b = 0; b < F.n; b++) { const o = 3 * (k * F.n + b), u = o + 3 * F.n; far[b] += Math.hypot(F.pos[u] - F.pos[o], F.pos[u + 1] - F.pos[o + 1], F.pos[u + 2] - F.pos[o + 2]); }
+      far.forEach((d, b) => assert.ok(d > 0.3, `body ${b} of ${chars.slice(i, i + 8).join('')} moves only ${d.toFixed(2)}`));
+    }
   });
 }
 

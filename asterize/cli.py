@@ -19,7 +19,21 @@ def _name(font: Path) -> str:
     return (family or font.stem) + ("" if style.lower() in ("", "regular", "book", "roman") else f" {style}")
 
 
-def aim(font, ch: str):
+def notice(font: Path) -> dict:
+    """The font's own copyright and licence lines. Most open licences ask that they travel with anything made from it."""
+    import freetype
+
+    face, found = freetype.Face(str(font)), {}
+    for i in range(face.sfnt_name_count):
+        n = face.get_sfnt_name(i)
+        if n.name_id in (0, 13, 14):
+            text = n.string.decode("latin-1" if n.platform_id == 1 else "utf-16-be", errors="replace")
+            found.setdefault(n.name_id, " ".join(text.split()))
+    licence = " ".join(found[k] for k in (13, 14) if found.get(k) and found[k] not in found.get(k - 1, ""))
+    return {k: v for k, v in (("copyright", found.get(0)), ("license", licence)) if v}
+
+
+def aim(font, ch: str, shared: int = 0):
     """What the pens should draw: paths over time, and the saved fields that describe them."""
     import numpy as np
 
@@ -29,9 +43,31 @@ def aim(font, ch: str):
     g = glyph_strokes(font, ch)
     if not g.strokes:
         return None, {"advance": round(g.advance, 5), "target": [], "thickness": []}
-    T = np.stack([timed(s, STEPS) for s in g.strokes])
-    wide = [np.round(thickness(p, a, b), 4).tolist() for p, a, b in zip(T, g.strokes, g.widths)]
+    T, whose = np.stack([timed(s, STEPS) for s in g.strokes]), list(range(len(g.strokes)))
+    for _ in range(shared):
+        T, whose = share(T, whose)
+    wide = [np.round(thickness(p, g.strokes[i], g.widths[i]), 4).tolist() for p, i in zip(T, whose)]
     return T, {"advance": round(g.advance, 5), "target": np.round(T[:, :: STEPS // 40], 4).tolist(), "thickness": wide}
+
+
+def share(T, whose):
+    """Split the stroke that asks most of its pen between two pens. Each moves half as fast and needs a quarter of the pull."""
+    import numpy as np
+
+    n = T.shape[1] - 1
+    rough = T[:, :: n // 40]
+    i = int(np.square(np.diff(rough, 2, axis=1)).sum((1, 2)).argmax())
+    fine = np.stack([np.interp(np.arange(2 * n + 1) / 2, np.arange(n + 1), T[i, :, d]) for d in (0, 1)], 1)
+    return np.concatenate([T[:i], [fine[: n + 1], fine[n:]], T[i + 1 :]]), [*whose[: i + 1], *whose[i:]]
+
+
+def follows(saved: dict, T) -> bool:
+    """Is a saved letter still drawn along these strokes, however many pens share them?"""
+    import numpy as np
+
+    near = lambda a, b: np.linalg.norm(a[:, None] - b[None], axis=-1).min(1).max()  # noqa: E731
+    was, now = np.array(saved["target"]).reshape(-1, 2), T[:, ::5].reshape(-1, 2)
+    return len(was) > 0 and near(was, now) < 0.02 and near(now, was) < 0.12
 
 
 def work(font: str, ch: str, budget: float, saved: dict | None):
@@ -42,10 +78,14 @@ def work(font: str, ch: str, budget: float, saved: dict | None):
     T, info = aim(font, ch)
     if T is None:
         return ch, {**info, "pens": 0, "q": [], "v": [], "m": []}, None
-    if saved and saved.get("fit", {}).get("ok") and np.shape(saved["target"]) == np.shape(info["target"]):
-        if np.abs(np.array(saved["target"]) - info["target"]).max() < 1e-3:
-            return ch, {**saved, **info}, None  # same strokes: the solution still stands
+    if saved and saved.get("fit", {}).get("ok") and follows(saved, T):
+        return ch, saved, None  # same strokes: the solution still stands
     s = solve(T, budget=budget)
+    for shared in (1, 2):
+        if s.ok:
+            break
+        T, info = aim(font, ch, shared)
+        s = solve(T, budget=budget)
     num = np.vectorize(lambda x: float(f"{x:.11g}"))
     fit = {"rms": round(s.rms, 5), "max": round(s.worst, 5), "ok": s.ok}
     return ch, {**info, "pens": s.pens, "q": num(s.q).tolist(), "v": num(s.v).tolist(), "m": num(s.m).tolist(), "fit": fit}, s
@@ -67,7 +107,8 @@ def main():
     data = {"format": "asterized-font/1", "font": a.font.stem, "softening": SOFTENING, "rules": RULES, "glyphs": {}}
     if out.exists() and not a.redo:
         data = json.loads(out.read_text())
-    data["font"], data["rules"] = _name(a.font), RULES
+    data = {"format": data["format"], "font": _name(a.font), **notice(a.font), **{k: v for k, v in data.items() if k != "font"}}
+    data["rules"] = RULES
     data["space"] = round(glyph_strokes(a.font, " ").advance, 5)
     todo = [c for c in dict.fromkeys(a.chars) if not c.isspace()]
     # One thread per worker: many small solves beat one wide one.

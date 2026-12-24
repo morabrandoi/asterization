@@ -14,7 +14,7 @@ make view                                    # open the site at http://localhost
 
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
-- **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on.
+- **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on. *Emoji* opens every symbol there is; they work with any font.
 - **Read.** Open any Wikipedia article. *Scroll to animate* makes scrolling time: lines gather at the bottom of the screen, hold while you read, and scatter at the top. *Whole page at once* puts every line on one clock with Play and a scrubber. The masses stay in view while you read unless you check *Hide masses while reading*. *One gravity for the whole page* makes every body in the article pull on every other before and after the writing. Links work.
 - **Add a font.** Drop in a font file and watch every letter being solved. a to z takes 10 seconds to 2 minutes on a 10-core M5 depending on the font, longer with *Slow motion* on. The result is remembered in that browser. *Download spec* saves the chosen font as the file described below.
 
@@ -44,10 +44,12 @@ A whole article is a few hundred thousand bodies, far too many to add up pair by
 ## How it works
 
 1. **Font to strokes** (`asterize/strokes.py`). Thin each glyph to a centre line, join lines that carry straight through a junction, and split at sharp corners. One pen per stroke. Textured fonts such as chalk are softened first.
-2. **Strokes to masses** (`asterize/solve.py`). Start with one light mass per ~36° of bend. Springs hold the pens on the strokes while the masses learn to do the job, then the springs are loosened to zero. The final solve is free flight. A letter is accepted only if it also holds at 8x finer time steps.
+2. **Strokes to masses** (`asterize/solve.py`). Start with one light mass per ~36° of bend. Springs hold the pens on the strokes while the masses learn to do the job, then the springs are loosened to zero. The final solve is free flight. A letter is accepted only if it also holds at 8x finer time steps. If none does, the stroke that asks most of its pen is shared by two pens, which then need a quarter of the pull, and it tries again.
 3. **Playback** (`viewer/sim.js`). The saved font holds each letter's starting positions, velocities and masses, not a recording. The browser simulates it live.
 
-Steps 1 and 2 also exist in JavaScript (`viewer/strokes.js`, `viewer/solver.js`), which is what *Add a font* uses. It is several times faster than the Python version. The Python version tries harder on difficult letters and also saves `thickness`.
+Steps 1 and 2 also exist in JavaScript (`viewer/strokes.js`, `viewer/solver.js`), which is what *Add a font* uses. It is several times faster than the Python version, which also saves `thickness`.
+
+Crowded shapes such as faces have one more step, in the browser solver only (`stack` in `viewer/solver.js`). Heavy masses that swing a pen around a face also drag its eyes off course. So the shape is solved a few pens at a time, the parts are set 8 x-heights apart in depth, where they barely feel each other and the front view cannot tell, and then everything is adjusted together until it holds. The result is still one gravity with every body in it.
 
 A letter looks the same from the front at any depth and any steady drift in depth, so each is given its own (`stance` in `viewer/sim.js`). That is why a word falls apart from the side.
 
@@ -70,7 +72,17 @@ Units everywhere: x-height = 1, G = 1, writing-time = 1.
 | `thickness` | The font's own stroke thickness at those points, from the command line only. Not used yet; reads high where strokes merge |
 | `fit` | Average and worst distance from the line, in x-heights |
 
-The fonts bundled with the site (`viewer/fonts.js`) leave out `target`, `thickness` and `fit`, which are not needed to redraw.
+`copyright` and `license` are the original font's own, and carry over to the asterized one.
+
+The site's copies leave out `target`, `thickness` and `fit`, which are not needed to redraw. `python -m asterize.bundle` makes them from `fonts/`: DejaVu Sans goes in the page itself (`viewer/fonts.js`), and every other font is a file in `viewer/fonts/` that loads when someone picks it.
+
+## Fonts and emoji
+
+DejaVu Sans, Caveat (handwriting), EB Garamond (book serif), Grenze Gotisch (blackletter), Oxanium (sci-fi), Pacifico (brush script) and Space Mono (typewriter). Only centre lines are drawn, so fonts were picked for their shapes; two that differ in weight would look the same.
+
+`Emoji` is not on the menu. It lends its faces, cats and symbols to whichever font is chosen. They are DejaVu Sans's own, limited to the ones drawn in outline: a solid shape such as a black star thins to a few spokes. Typing ❤ or ★ gives the outline version.
+
+The six added fonts and the emoji were solved with the browser solver.
 
 ## Next
 
@@ -82,4 +94,4 @@ The fonts bundled with the site (`viewer/fonts.js`) leave out `target`, `thickne
 
 `make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, and that the whole-page gravity agrees with adding up every pair.
 
-DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`). Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.
+DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`), and so do the emoji. The other six are under the SIL Open Font License 1.1 (`viewer/fonts/LICENSE_*`), as are the asterized versions of them here. Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

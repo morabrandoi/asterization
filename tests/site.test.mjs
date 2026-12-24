@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../viewer/', import.meta.url);
 for (const f of ['guise', 'sim', 'lines', 'crowd', 'strokes', 'solver', 'fonts']) (0, eval)(readFileSync(new URL(f + '.js', root), 'utf8'));
 
+const arrive = f => f.glyphs ? f : { ...f, ...JSON.parse(readFileSync(new URL(f.file, root), 'utf8')), rules: ASTERIZED[0].rules };   // what the site does when a font is picked
+
 // Paint thick lines ([x, y] in pixels) into a mask, the way a font's filled glyph arrives.
 function paint(w, h, lines, r, keep = () => true) {
   const data = new Uint8Array(w * h);
@@ -37,13 +39,27 @@ test('the browser solver finds a letter gravity can draw alone', () => {
   const { ok, q, v, m, rms } = r.value; assert.ok(ok, 'solved'); assert.ok(rms < 0.004); assert.ok(seen > 5, 'has attempts to show');
   assert.ok(m.every(x => x > 0) && q.every(Number.isFinite)); for (let i = 0; i < m.length; i++) assert.ok(Math.hypot(v[3 * i], v[3 * i + 1], v[3 * i + 2]) > 0.05, 'nothing stands still');
 });
+test('a hard shape is shared out: strained strokes between two pens, crowded ones in parts set apart in depth', () => {
+  const loop = Float64Array.from({ length: 2402 }, (_, i) => (i % 2 ? Math.sin : Math.cos)((i >> 1) / 1200 * 2 * Math.PI) * 0.8), dash = Float64Array.from({ length: 2402 }, (_, i) => i % 2 ? 0 : (i >> 1) / 1200 * 0.4 - 0.2);
+  const three = Solver.halve([dash, loop]); assert.equal(three.length, 3); assert.equal(three[0], dash, 'the easy stroke is left alone');
+  for (const d of [0, 1]) { assert.ok(Math.abs(three[1].at(d - 2) - three[2][d]) < 1e-9, 'the halves meet'); assert.ok(Math.abs(three[1][d] - loop[d]) < 1e-9); }
+  const now = () => performance.now() / 1000, it = Solver.stack(three, { end: now() + 40, seed: 1, now, few: 2 }); let r; while (!(r = it.next()).done);
+  const { ok, q, v, m, pens, paths } = r.value; assert.ok(ok, 'holds in one gravity'); assert.equal(pens, 3); assert.equal(paths.length, 3);
+  const z = [0, 1, 2].map(p => q[3 * p + 2]); assert.ok(Math.max(...z) - Math.min(...z) > 4, 'the parts sit apart in depth'); assert.equal(q.length, v.length); assert.equal(q.length, 3 * m.length);
+});
 test('a line stamped at once matches the line flown in full', () => {
   const font = ASTERIZED[0], L = []; let x = 0; for (const c of 'free fall') { const g = font.glyphs[c]; if (!g) { x += font.space; continue; } L.push({ x, y: 0, s: 1.3, g, phase: x * 0.11 }); x += g.advance * 1.3; }
   const a = Lines.stamp(L, font), b = Lines.build(L, font), A = new Float32Array(a.trail), B = new Float32Array(b.trail), at = Lines.offsets(a.pens), from = Lines.BEFORE * Lines.PER / Lines.SLICE, to = from + Lines.PER / Lines.SLICE;
   assert.equal(a.pens, b.pens); for (let i = 5 * at[from]; i < 5 * at[to]; i++) if (i % 5 < 4) assert.ok(Math.abs(A[i] - B[i]) < 1e-4);
 });
+test('every font on the menu is there and complete, and the emoji are the ones promised', () => {
+  const common = Object.keys(ASTERIZED[0].glyphs);
+  for (const f of ASTERIZED.slice(1).map(arrive)) { assert.ok(f.space > 0 && f.softening > 0 && /./.test(f.copyright) && /./.test(f.license), f.font); assert.deepEqual(common.filter(c => !f.glyphs[c]?.m.length), [], f.font); }
+  const e = arrive(EMOJI); assert.deepEqual([...EMOJI.has].sort(), Object.keys(e.glyphs).sort()); for (const [c, g] of Object.entries(e.glyphs)) assert.ok(g.pens > 0 && g.advance > 0, c);
+  assert.equal(Sim.layout('a😀b', { ...ASTERIZED[0], glyphs: { ...e.glyphs, ...ASTERIZED[0].glyphs } }, 1e9).letters.length, 3, 'an emoji is one character');
+});
 test('the downloaded specification is valid, readable and complete', () => {
-  for (const font of ASTERIZED) {
+  for (const font of ASTERIZED.map(arrive)) {
     const text = Sim.spec(font); assert.deepEqual(JSON.parse(text), JSON.parse(JSON.stringify(font))); assert.ok(font.rules.steps === Sim.PER * Sim.FINE, 'the rules match the engine');
     assert.ok(text.split('\n').length > Object.keys(font.glyphs).length + 10, 'one letter per line');
   }

@@ -25,7 +25,7 @@ function feed() {                                    // read one glyph per frame
 }
 function hear(w, { id, look, done }) {
   const t = tiles[id]; if (look) t.look = look;
-  if (done) { w.idle = true; t.state = done.ok ? 'done' : 'skipped'; t.when = performance.now(); t.sol = done; tell(); }
+  if (done) { if (done.ok) t.paths = done.paths; w.idle = true; t.state = done.ok ? 'done' : 'skipped'; t.when = performance.now(); t.sol = done; tell(); }
 }
 function tell() {
   const done = tiles.filter(t => t.state === 'done').length, bad = tiles.filter(t => t.state === 'skipped'), left = tiles.length - done - bad.length, secs = Math.round((performance.now() - began) / 1000);

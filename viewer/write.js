@@ -1,15 +1,17 @@
 // Type words, watch them form.
 {
 const $ = id => document.getElementById(id), { smooth } = Library, cv = $('sky'), ink = Ink(cv), HINT = $('note').textContent;
-let flight = null, strips = null, job = null, asked = 0, t = 0, last = 0;
+let flight = null, strips = null, job = null, asks = 0, asked = 0, t = 0, last = 0;
 const reel = Reel({ play: $('play'), time: $('time'), mark: $('mark') }), lean = reel.lean;
 const view = { on: false, enter() { if (!flight && !job) start(); } };
 const tilt = Tilt(cv, { onGrab(s) { s.yaw += lean(); s.pitch += 0.32 * lean(); reel.face(); } });
 
-function start() {
-  asked = performance.now(); const text = $('text').value, { width: W, height: H } = cv.getBoundingClientRect(), all = Sim.layout(text, Library.font, 1e9).width;
+async function start() {
+  const mine = ++asks, text = Library.plain($('text').value), emoji = await Library.lend(text); if (mine !== asks) return;
+  const font = emoji ? { ...Library.font, glyphs: { ...emoji.glyphs, ...Library.font.glyphs } } : Library.font;
+  asked = performance.now(); const { width: W, height: H } = cv.getBoundingClientRect(), all = Sim.layout(text, font, 1e9).width;
   let lines = 1; while (lines < 4 && all / lines / (lines * 2.5) > W / H * 1.3) lines++;
-  job = Sim.run(text, Library.font, lines > 1 ? all / lines * 1.18 : 1e9);
+  job = Sim.run(text, font, lines > 1 ? all / lines * 1.18 : 1e9);
 }
 function pack(F) {                                   // trails never change once flown, so they go to the graphics card once
   const pens = new Set(F.pens.map(p => p.body)), trail = ink.pack(F.pens.length * F.samples), dust = ink.pack((F.n - pens.size) * Math.ceil(F.samples / 3));
@@ -48,6 +50,16 @@ function frame(now) {
   if (job) work(dt); reel.step(dt, !!tilt.held); t = reel.t; draw(dt);
 }
 let wait; $('text').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(start, 350); });
+// Every symbol there is, to tap. Faces first.
+const faces = $('faces'), open = $('emoji'); open.hidden = !Library.emoji.length;
+open.addEventListener('click', () => {
+  faces.hidden = !faces.hidden; open.setAttribute('aria-expanded', !faces.hidden); if (faces.children.length) return;
+  faces.replaceChildren(...Library.emoji.sort((a, b) => b.length - a.length).map(c => { const b = document.createElement('button'); b.textContent = c; return b; }));
+});
+faces.addEventListener('click', e => {
+  const c = e.target.closest('button')?.textContent, box = $('text'); if (!c || box.value.length + c.length > box.maxLength) return;
+  box.setRangeText(c, box.selectionStart, box.selectionEnd, 'end'); start();
+});
 cv.addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); reel.set(!reel.playing); } });
 Library.changed(() => { flight ? start() : 0; });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ text: $('text').value })); const boot = d => { if (d?.text) { $('text').value = d.text; start(); } }; hot?.ready ? hot.ready(boot) : boot(hot?.data);

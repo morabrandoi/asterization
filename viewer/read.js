@@ -11,7 +11,7 @@ const OWN = { title: 'How this page is written', own: true, blocks: [
   ['h2', 'Seen from one side only'], ['p', 'Drag sideways and the page comes apart. The letters only line up from straight on. Color is distance: gold is close to you and coral is far away.'],
   ['h2', 'Who pulls on whom'], ['p', 'While a letter is being written it feels only its own masses, so its path comes out exactly. Before and after, all the bodies in a line, usually hundreds of them, pull on each other.'],
   ['p', 'Open any article from the box above, or bring your own font and read in that.']] };
-let faces = null, doc = null, lines = [], S = 9, wideUnits = 70, total = 0, run = 0, asks = 0, crew = [], past = [], opened = 0, last = 0, ready = false, missed = 0, tick = 0, fresh = 0, pace = 0, wasTop = 0;
+let faces = null, emoji = null, doc = null, lines = [], S = 9, wideUnits = 70, total = 0, run = 0, asks = 0, crew = [], past = [], opened = 0, last = 0, ready = false, missed = 0, tick = 0, fresh = 0, pace = 0, wasTop = 0;
 const view = { on: false, enter() { if (!doc) load('Gravity'); else if (stale) relayout(); } }; let stale = false;
 const reel = Reel({ play: $('play-page'), time: $('time-page'), mark: $('mark-page') }); let paged = false, waiting = 0;
 let crowd = [], joined = false;                      // workers flying the whole page in one gravity, and whether they are done
@@ -31,6 +31,7 @@ async function load(q, keep) {
     if (mine !== asks) return; if (j.error) { $('status').textContent = `Wikipedia has no article called ${title}.`; return; }
     next = parse(j.parse, lang);
   } catch { if (mine !== asks) return; if (doc) { $('status').textContent = 'Wikipedia could not be reached from here.'; return; } next = OWN; }
+  const lent = await Library.lend(next.blocks.flatMap(([, b]) => typeof b === 'string' ? b : b.map(p => p[0])).join('')); if (mine !== asks) return; emoji = lent;
   if (keep && doc && !doc.own) past.push({ lang: doc.lang, title: doc.title }); $('back').disabled = !past.length;
   doc = next; $('article').value = doc.own ? '' : doc.title; box.scrollTop = 0; relayout();
 }
@@ -52,14 +53,14 @@ const SWAP = { '’': "'", '‘': "'", 'ʻ': "'", '′': "'", '“': '"', '”':
 // after the reading moment they fill the space around it. Neighbours drift alike, so color still changes smoothly.
 const swell = (x, y) => DEEP * (Math.sin(x * 0.31 + y * 0.83) + Math.sin(x * 0.17 - y * 0.57 + 2) + 0.8 * Math.sin(x * 0.53 + y * 1.9 + 4)) / 1.7;
 function relayout() {
-  stale = false; run++; const W = box.clientWidth, fonts = [Library.font, ASTERIZED[0]], cache = new Map(); missed = 0;
+  stale = false; run++; const W = box.clientWidth, fonts = [Library.font, ASTERIZED[0], ...(emoji ? [emoji] : [])], cache = new Map(); missed = 0;
   S = W < 620 ? 8.2 : 9.2; wideUnits = Math.min(W - 36, 740) / S; lines.forEach(drop); lines = []; let y = 26, phase = 0;
-  const find = c => { if (cache.has(c)) return cache.get(c); let r = null; const base = c.normalize('NFKD')[0]; for (const k of [c, base]) for (const f of [0, 1]) r ??= fonts[f].glyphs[k]?.m.length ? { f, c: k, a: fonts[f].glyphs[k].advance } : null; cache.set(c, r); return r; };
+  const find = c => { if (cache.has(c)) return cache.get(c); let r = null; const base = c.normalize('NFKD')[0]; for (const k of [c, base]) for (let f = 0; f < fonts.length; f++) r ??= fonts[f].glyphs[k]?.m.length ? { f, c: k, a: fonts[f].glyphs[k].advance } : null; cache.set(c, r); return r; };
   for (const [tag, body] of doc.blocks) {
     const s = { h1: W < 620 ? 1.9 : 2.5, h2: 1.65, h3: 1.25, h4: 1.1 }[tag] ?? 1, inset = { li: 2.6, dd: 2.6, blockquote: 2.6 }[tag] ?? 0, pitch = S * s * 3.05, space = Library.font.space * s, room = wideUnits - inset;
     y += { h1: 0, h2: S * 4, h3: S * 2.6, li: S * 0.3 }[tag] ?? S * 1.5;
     const words = []; let w = null;
-    for (const [text, link] of typeof body === 'string' ? [[body, null]] : body) for (const raw of text) for (const ch of SWAP[raw] ?? raw) {
+    for (const [text, link] of typeof body === 'string' ? [[body, null]] : body) for (const raw of Library.plain(text)) for (const ch of SWAP[raw] ?? raw) {
       if (/\s/.test(ch)) { w = null; continue; } const g = find(ch); if (!g) { if (!/\p{M}/u.test(ch)) missed++; continue; }
       if (!w) words.push(w = { len: 0, cs: [] }); w.cs.push({ ...g, at: w.len, link }); w.len += g.a * s;
     }

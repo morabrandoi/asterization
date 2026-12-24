@@ -10,12 +10,12 @@ let mode = root.dataset.mode, on = mode === 'on', fonts = null, film = null, H =
 
 // ---- the pictures. box is where to draw, p how far through, 0 to 1 ----
 const hero = { clock: Clock(true) }, mine = { clock: Clock(false) }; let job = null, single = null, tilts = [], clockwork = 0;
-const turned = () => tilts.reduce((s, t) => s + t.yaw, 0), grabbed = () => tilts.some(t => t.held);
+const turned = () => tilts.reduce((s, t) => s + t.yaw, 0), tipped = () => tilts.reduce((s, t) => s + t.pitch, 0), grabbed = () => tilts.some(t => t.held);
 const fit = (S, box, tall = 0.3) => Math.min(box.w * 0.86 / S.F.width, box.h * tall);
 const pictures = {
   side(ink, box, p, alpha = 1, t = hero.clock.t) {
     if (!hero.show) return; const l = lean(t), turn = 1.25 * smooth(0.1, 0.45, p) * (1 - smooth(0.62, 0.92, p));
-    draw(hero.show, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(hero.show, box, 0.34) * mix(1, 0.8, l), yaw: turned() + l + turn, pitch: 0.32 * l + 0.12 * turn, t, alpha });
+    draw(hero.show, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(hero.show, box, 0.34) * mix(1, 0.8, l), yaw: turned() + l + turn, pitch: tipped() + 0.32 * l + 0.12 * turn, t, alpha });
   },
   gravity(ink, box, p, alpha = 1) {
     if (!single) return; const t = calm ? REVEAL : mix(-0.4, 1.03, clamp((p - 0.04) / 0.84)), scale = Math.min(box.w * 0.42, box.h * 0.7), { F } = single;
@@ -25,9 +25,9 @@ const pictures = {
     } });
   },
   solve(ink, box, p, alpha = 1) {
-    if (!film) return; const n = film.looks.length - 1, at = calm ? n : clamp((p - 0.04) / 0.82) * n, i = Math.min(n - 1, at | 0), f = at - i, A = film.looks[i], B = film.looks[i + 1], P = 61, yaw = box.yaw ?? 0;
+    if (!film) return; const n = film.looks.length - 1, at = calm ? n : clamp((p - 0.04) / 0.82) * n, i = Math.min(n - 1, at | 0), f = at - i, A = film.looks[i], B = film.looks[i + 1], P = 61, { yaw = 0, pitch = 0, dy = 0 } = box;
     const xy = k => [0, 1].map(d => mix(A.pen[2 * k + d], B.pen[2 * k + d], f)), aim = k => [film.aim[2 * k], film.aim[2 * k + 1]], half = film.advance / 2, scale = box.scale ?? Math.min(box.w * 0.42, box.h * 0.7);
-    const base = { x: box.x + box.w / 2, y: box.y + box.h * 0.52, scale, range: 1, yaw, ...FLAT }, put = (to, [x, y], join) => to.put(x - half, y - 0.5, 0, 0, join), path = (at, step = 1) => { const to = Ink.pack(P); for (let k = 0; k < P; k += step) put(to, at(k), k + step < P); return to; };
+    const base = { x: box.x + box.w / 2, y: box.y + box.h * 0.52, dy, scale, range: 1, yaw, pitch, ...FLAT }, put = (to, [x, y], join) => to.put(x - half, y - 0.5, 0, 0, join), path = (at, step = 1) => { const to = Ink.pack(P); for (let k = 0; k < P; k += step) put(to, at(k), k + step < P); return to; };
     ink.draw(fresh(film, ink, 'aim', path(aim)), { ...base, near: '#4a404e', far: '#4a404e', width: scale * 0.15, alpha });
     const off = Ink.pack(2 * P); for (let k = 0; k < P; k += 3) { put(off, xy(k), true); put(off, aim(k), false); }
     ink.draw(fresh(film, ink, 'off', off), { ...base, near: '#ff6d5e', far: '#ff6d5e', width: Math.max(1.2, scale * 0.012), alpha: 0.9 * alpha });      // how far off it still is
@@ -36,7 +36,7 @@ const pictures = {
     ink.draw(fresh(film, ink, 'pen', path(xy)), { ...base, near: '#ffd36b', far: '#ffd36b', width: Math.max(1.6, scale * 0.065), alpha });
   },
   yours(ink, box, p, alpha = 1) {
-    const S = mine.show; if (!S?.F.n) return; const t = mine.clock.t, l = lean(t); draw(S, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(S, box) * mix(1, 0.8, l), yaw: turned() + l, pitch: 0.32 * l, t, alpha });
+    const S = mine.show; if (!S?.F.n) return; const t = mine.clock.t, l = lean(t); draw(S, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(S, box) * mix(1, 0.8, l), yaw: turned() + l, pitch: tipped() + 0.32 * l, t, alpha });
   },
 };
 
@@ -122,7 +122,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; H = innerHeight; W = root.clientWidth;
   top = top === null || calm ? scrollY : scrollY + (top - scrollY) * Math.exp(-dt / 0.07); if (Math.abs(top - scrollY) < 0.05) top = scrollY;
   pace += ((top - wasTop) / H / Math.max(dt, 0.008) - pace) * Math.min(1, dt * 8); wasTop = top; work(); playing(dt); tilts.forEach(t => t.step(dt)); clockwork = (clockwork + dt / LOOP.solve) % 1;
-  if (leaving && now > leaving + 750) { leaving = 0; lines.forEach(l => { l.seen = false; }); } if (mode === 'full') return world.frame(dt, turned()); if (on || leaving) sky(dt, now); if (!on) frames(dt);
+  if (leaving && now > leaving + 750) { leaving = 0; lines.forEach(l => { l.seen = false; }); } if (mode === 'full') return world.frame(dt, turned(), tipped()); if (on || leaving) sky(dt, now); if (!on) frames(dt);
 }
 const jobs = []; function fly(text, then, font = fonts[0]) { jobs.push({ it: Sim.run(text, font), then }); }
 function work() { const end = performance.now() + (hero.show || mode === 'full' ? 3 : 12);      // once there is something to watch, leave the frame to it
@@ -156,11 +156,11 @@ let size = [W, H], settle; addEventListener('resize', () => { clearTimeout(settl
 async function begin() {
   if (!ink) throw Error('no WebGL 2');
   world = World.create(ink, { root, sheet: $('sheet'), text: $('type'), track: $('track'), clock: $('clock'), field: $('field'), pictures: {
-    film: b => pictures.solve(ink, { x: b.x, y: b.y, w: 0, h: 0, scale: b.side, yaw: b.yaw }, calm ? 1 : clockwork, b.alpha),
+    film: b => pictures.solve(ink, { x: b.x, y: b.y, w: 0, h: 0, scale: b.side, yaw: b.yaw, pitch: b.pitch, dy: b.dy }, calm ? 1 : clockwork, b.alpha),
     typed: () => $('say').value.trim() !== 'hello',                       // the word in the recording. Any other is flown here and now, on its own
-    mine(b) { near(true); const S = mine.show; if (this.typed() && S?.F.n) draw(S, ink, { x: b.x, y: b.y, scale: Math.min(b.width / S.F.width, b.tall / 1.9), yaw: b.yaw + lean(mine.clock.t), t: mine.clock.t }); },
+    mine(b) { near(true); const S = mine.show; if (this.typed() && S?.F.n) draw(S, ink, { x: b.x, y: b.y, dy: b.dy, scale: Math.min(b.width / S.F.width, b.tall / 1.9), yaw: b.yaw + lean(mine.clock.t), pitch: b.pitch, t: mine.clock.t }); },
   } }); world.failed = () => { if (mode === 'full') set('on'); }; $('type').addEventListener('pointerdown', e => { if (e.target.closest('.read')) e.stopPropagation(); }); $('field').addEventListener('pointerdown', e => e.stopPropagation());
-  tilts = all('[data-drag]').map(e => Tilt(e, { sideways: true })); requestAnimationFrame(frame);
+  tilts = all('[data-drag]').map(e => Tilt(e, { scrolls: true })); requestAnimationFrame(frame);
   const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.json(); }, [book, demo] = await Promise.all([get('fonts/EBGaramond.json'), get('demo.json')]);
   fonts = [book, ...demo.fonts]; film = { ...demo.film, on: new Map() }; hire();
   fly('asterization', F => { hero.show = show(F); hero.clock.again(); }); jobs[0].keep = true;
@@ -168,5 +168,5 @@ async function begin() {
   await Promise.race([Promise.all(['EB Garamond', 'Caveat', 'Grenze Gotisch', 'Oxanium', 'Pacifico', 'Space Mono'].map(f => document.fonts.load(`40px "${f}"`))), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); if (on) collect();
 }
 begin().catch(e => { console.warn(e); mode = root.dataset.mode = 'off'; root.dataset.plain = ''; on = false; mark('off'); $('mode').disabled = true; $('on').hidden = true; document.querySelector('.switch legend').textContent = 'Asterize needs WebGL 2'; });
-globalThis.home = { set, get state() { return { mode, on, world: world?.state, lines: lines.length, full: lines.filter(l => l.full).length, seen: lines.filter(l => l.seen).length, read: lines.filter(l => l.seen && Math.abs(l.t - REVEAL) < 0.02).length, hero: hero.clock.t, shown: !!hero.show, single: !!single, mine: mine.show?.F.n ?? 0, jobs: jobs.length, tilt: turned() }; } };
+globalThis.home = { set, get state() { return { mode, on, world: world?.state, lines: lines.length, full: lines.filter(l => l.full).length, seen: lines.filter(l => l.seen).length, read: lines.filter(l => l.seen && Math.abs(l.t - REVEAL) < 0.02).length, hero: hero.clock.t, shown: !!hero.show, single: !!single, mine: mine.show?.F.n ?? 0, jobs: jobs.length, tilt: turned(), tip: tipped() }; } };
 }

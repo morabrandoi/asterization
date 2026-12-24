@@ -61,14 +61,14 @@ globalThis.Ink = canvas => {
 Ink.eye = 0;                                               // how far off the eye is, in heights of the canvas. 0 is infinitely far: no perspective, which is how the letters are solved
 // Points for a strip, to be filled one by one.
 Ink.pack = n => { const buf = new ArrayBuffer(20 * n), f = new Float32Array(buf), u = new Uint8Array(buf); let k = 0; return { put(x, y, z, t, joined, size = 1, pair = 0) { f[5 * k] = x; f[5 * k + 1] = y; f[5 * k + 2] = z; f[5 * k + 3] = t; u[20 * k + 16] = joined ? 255 : 0; u[20 * k + 17] = Math.min(255, size * 64); u[20 * k + 18] = pair ? 255 : 0; k++; }, get buffer() { return buf; }, get count() { return k; } }; };
-// Drag to turn the camera; let go and it springs back to head-on.
-globalThis.Tilt = (el, { onGrab = () => {}, onTap = () => {}, sideways = false } = {}) => {
+// Drag to turn the camera; let go and it springs back to head-on. sideways: turn only that way. scrolls: up and down on the keyboard are left to the page.
+globalThis.Tilt = (el, { onGrab = () => {}, onTap = () => {}, sideways = false, scrolls = sideways } = {}) => {
   const s = { yaw: 0, pitch: 0, held: null }, soft = (x, lim) => lim * Math.tanh(x / lim); let vy = 0, vp = 0;
   const grab = (x, y) => { onGrab(s); vy = vp = 0; s.held = { x, y, yaw: s.yaw, pitch: s.pitch, moved: false }; el.classList.add('held'); }, drop = () => { s.held = null; el.classList.remove('held'); };
   el.addEventListener('pointerdown', e => { if (e.button) return; grab(e.clientX, e.clientY); try { el.setPointerCapture(e.pointerId); } catch { } });
   el.addEventListener('pointermove', e => { const h = s.held; if (!h) return; const dx = e.clientX - h.x, dy = e.clientY - h.y; if (Math.hypot(dx, dy) > 5) h.moved = true; if (!h.moved) return; s.yaw = soft(h.yaw + dx / Math.min(el.clientWidth, 700) * 2.6, 1.5); if (!sideways) s.pitch = soft(h.pitch + dy / 420, 1.1); });
   el.addEventListener('pointerup', e => { if (s.held && !s.held.moved) onTap(e); drop(); }); el.addEventListener('pointercancel', drop); el.addEventListener('lostpointercapture', drop);
-  el.addEventListener('keydown', e => { const d = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (!d || (sideways && d[1])) return; e.preventDefault(); if (!s.held) grab(0, 0); s.yaw = soft(s.yaw + d[0], 1.5); s.pitch = soft(s.pitch + d[1], 1.1); });
+  el.addEventListener('keydown', e => { const d = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (!d || (scrolls && d[1])) return; e.preventDefault(); if (!s.held) grab(0, 0); s.yaw = soft(s.yaw + d[0], 1.5); s.pitch = soft(s.pitch + d[1], 1.1); });
   el.addEventListener('keyup', drop); el.addEventListener('blur', drop);
   s.step = dt => { if (s.held) return; for (let i = 0; i < 4; i++) { const h = dt / 4; vy += (-95 * s.yaw - 11 * vy) * h; s.yaw += vy * h; vp += (-95 * s.pitch - 11 * vp) * h; s.pitch += vp * h; } };
   return s;

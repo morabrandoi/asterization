@@ -13,9 +13,9 @@ const fresh = (S, ink, name, p) => { if (!S.on.has(ink)) S.on.set(ink, {}); cons
 const free = S => S?.on.forEach((o, ink) => Object.values(o).forEach(ink.free));
 const where = (F, t, b) => { const s = clamp((t - F.t0) * F.per, 0, F.samples - 1.001), i = s | 0, f = s - i, o = 3 * (i * F.n + b), p = o + 3 * F.n; return [0, 1, 2].map(d => F.pos[o + d] * (1 - f) + F.pos[p + d] * f); };
 const FLAT = { t: 1, life: 9, fade: 0.1 };
-// at: { x, y, scale, yaw, pitch, t, alpha, thick }
-function draw(S, ink, { x, y, scale, yaw = 0, pitch = 0, t, alpha = 1, thick = 0.09, extra, told }) {
-  const { F } = S; if (alpha < 0.01) return; const width = Math.max(1.6, scale * thick), range = (F.deep ?? 2.3) * Math.cos(yaw) + F.width / 2 * Math.abs(Math.sin(yaw)), base = { x, y, scale, yaw, pitch, range }, look = Guise.at(told ? REVEAL : t, width);
+// at: { x, y, dy, scale, yaw, pitch, t, alpha, thick }
+function draw(S, ink, { x, y, dy = 0, scale, yaw = 0, pitch = 0, t, alpha = 1, thick = 0.09, extra, told }) {
+  const { F } = S; if (alpha < 0.01) return; const width = Math.max(1.6, scale * thick), range = (F.deep ?? 2.3) * Math.cos(yaw) + F.width / 2 * Math.abs(Math.sin(yaw)), base = { x, y, dy, scale, yaw, pitch, range }, look = Guise.at(told ? REVEAL : t, width);
   if (told) { look.pen.life = Math.max(0.05, t); look.mass.alpha = 0.95; look.mass.life = 0.1; }      // told: pens and masses look different from the start
   ink.draw(strip(S, ink, 'dust'), { ...base, ...look.mass, t, alpha: look.mass.alpha * alpha }); extra?.(base);
   ink.draw(strip(S, ink, 'trail'), { ...base, ...look.pen, t, alpha: look.pen.alpha * alpha });

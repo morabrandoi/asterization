@@ -16,9 +16,9 @@ function parse(raw) {                                     // see tools/pack.mjs
   const track = () => { const runs = []; let last = 0; for (let n = get(0); n--;) { const from = last + get(0), count = get(0); last = from + count; runs.push({ from, count, x: path(1, count, GRAIN), y: path(2, count, GRAIN), z: path(3, count, DEEP) }); } return runs; };
   for (const l of P.lines) {
     const fine = FINE / Math.min(8, Math.max(1, l.z)), n = l.steps + 1; l.ink = []; l.pen = []; l.mass = [];
-    for (let i = 0; i < l.pens; i++) { l.pen.push(track()); l.ink.push({ x: path(4, n, fine), y: path(5, n, fine), z: path(6, n, DEEP) }); } for (let i = 0; i < l.heavy; i++) l.mass.push(track());
+    for (let i = 0; i < l.pens; i++) { l.pen.push(track()); l.ink.push({ x: path(4, n, fine), y: path(5, n, fine), z: path(6, n, fine / 4) }); } for (let i = 0; i < l.heavy; i++) l.mass.push(track());
   }
-  P.loose = P.loose.map(base => Object.assign(track(), { base })); return P;
+  P.loose = Array.from({ length: P.loose }, track); return P;
 }
 // A set of bodies as one strip of points, sorted by stretches of time so that only the present one is drawn.
 function specks(ink, bodies, P, big = () => 1) {
@@ -60,34 +60,32 @@ function route(P, H, unit) {                              // H: the window's hei
 
 // ink: the shared canvas. sheet: holds the text. pictures: { film(box), mine(box) }, the two things that are not part of the simulation.
 function create(ink, { sheet, text, track, clock, field, pictures }) {
-  let pivot = 0, hand = 0; addEventListener('pointerdown', e => { hand = e.clientY; }, true); addEventListener('keydown', () => { hand = 0; });
   let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, eased = null, played = 0, now = {}, asking = null; const cache = {};
   const fits = w => w < 760 ? 'tall' : 'wide';
   async function pick(name) {
-    const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { l.trail = writing(ink, l); l.pens3 = specks(ink, l.pen, P); const big = l.z > 3; l.mass3 = specks(ink, l.mass, P, big ? b => clamp(1.3 - 0.028 * b, 0.8, 1.3) : undefined); l.wide = l.wave; } const sets = Map.groupBy ? Map.groupBy(P.loose.keys(), i => P.loose[i].base) : P.loose.reduce((m, p, i) => m.set(p.base, [...(m.get(p.base) ?? []), i]), new Map()); P.dust = [...sets].map(([base, all]) => { const s = specks(ink, all.map(i => P.loose[i]), P); return s && { ...s, base }; }).filter(Boolean); return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); measure(true);
+    const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { l.trail = writing(ink, l); l.pens3 = specks(ink, l.pen, P); const big = l.z > 3; l.mass3 = specks(ink, l.mass, P, big ? b => clamp(1.3 - 0.028 * b, 0.8, 1.3) : undefined); } P.dust = specks(ink, P.loose, P); return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); measure(true);
   }
   function measure(force) {
     const w = document.documentElement.clientWidth, h = innerHeight; if (fits(w) !== asking) { asking = fits(w); pick(asking).catch(e => { console.warn(e); api.failed?.(e); }); } if (!P || (!force && w === W && h === H)) return;
     const was = way && now.y; W = w; H = h; unit = Math.min(W / P.W, shape === 'wide' ? 15 : 17); way = route(P, H / unit, unit); track.style.height = `${way.length + H}px`; sheet.style.setProperty('--u', `${unit}px`); sheet.style.width = `${P.W * unit}px`; sheet.style.left = `${(W - P.W * unit) / 2}px`;
     field.style.cssText = `left:calc(var(--u)*${P.input.x + P.W / 2});top:calc(var(--u)*${P.input.y} - 34px)`; if (was && !force && scrollY > 4) scrollTo({ top: way.back(was), behavior: 'instant' }); eased = null;
   }
-  function frame(dt, yaw) {
+  function frame(dt, yaw, pitch) {
     measure(); ink.begin(SKY); if (!P) return; const s = clamp(scrollY, 0, way.length); eased = eased === null || calm ? s : s + (eased - s) * Math.exp(-dt / 0.07); if (Math.abs(eased - s) < 0.05) eased = s;
     const goal = way.at(eased), left = goal.t - played; if (!api.arrived) { played = calm ? goal.t : Math.min(goal.t, played + dt * (1 + 5 * Math.max(0, goal.t - way.start))); if (goal.t - played < 1e-3) api.arrived = true; }      // at first time runs by itself, a second a second, until the first word is up
-    const t = api.arrived ? goal.t : played, h = H / unit, top = goal.y - LINE * h, turn = goal.hold?.turn && !calm ? -0.3 * smooth(0.06, 0.42, goal.f) * (1 - smooth(0.6, 0.94, goal.f)) : 0; now = { ...goal, t, top };
+    const t = api.arrived ? goal.t : played, h = H / unit, top = goal.y - LINE * h, turn = goal.hold?.turn && !calm ? -0.65 * smooth(0.06, 0.42, goal.f) * (1 - smooth(0.6, 0.94, goal.f)) : 0; now = { ...goal, t, top };
     sheet.style.transform = `translate3d(0,${-top * unit}px,0)`; clock.textContent = `t = ${t.toFixed(1)} s`;
-    const base = { x: W / 2, y: -top * unit, scale: unit, yaw: yaw + turn }, straight = 1 - smooth(0, 0.02, Math.abs(base.yaw)), far = Guise.at(-9, 1);
-    if (Math.abs(base.yaw) < 0.002) { const y = goal.hold?.turn && !yaw ? 0 : top + (hand || 0.42 * H) / unit; pivot = P.lines.reduce((a, b) => Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a).base; }      // the camera turns about one line; the rest of the page is thousands of units in front of it or behind
-    for (const d of P.dust) d.draw({ ...base, dz: (d.base - pivot) * unit, range: 100 }, { ...far.mass, t });
+    const place = y => ({ x: W / 2, y: H / 2, dy: H / 2 - y }), base = { ...place(-top * unit), scale: unit, yaw: yaw + turn, pitch }, straight = 1 - smooth(0, 0.02, Math.hypot(base.yaw, pitch)), far = Guise.at(-9, 1);
+    P.dust?.draw({ ...base, range: 100 }, { ...far.mass, t });
     for (const l of P.lines) {
-      const own = (t - l.from) / l.tau, wide = Math.max(1.3, l.z * unit * (l.z > 3 ? 0.095 : 0.15)), look = Guise.at(own > 1 ? 1.12 + 2.2 * (own - 1) : own, wide), big = l.z > 3, b = { ...base, dz: (l.base - pivot) * unit, range: l.wide }, typed = l.id === P.mine && pictures.typed(), here = (l.y - top) * unit;
+      const own = (t - l.from) / l.tau, wide = Math.max(1.3, l.z * unit * (l.z > 3 ? 0.095 : 0.15)), look = Guise.at(own > 1 ? 1.12 + 2.2 * (own - 1) : own, wide), big = l.z > 3, b = { ...base, range: l.wave }, typed = l.id === P.mine && pictures.typed(), here = (l.y - top) * unit;
       l.mass3?.draw(b, { ...look.mass, t, width: look.mass.width * (big ? mix(1, 2.6, look.apart) : 1), alpha: look.mass.alpha * (big ? mix(1, 1.7, look.apart) : 1) }); if (own < 0 || own > 1) l.pens3?.draw(b, { ...look.pen, life: far.pen.life, width: Math.min(look.pen.width, 5), t });
       const gone = clamp((0.13 * H - here - 0.5 * l.z * unit * (big ? 1 : 0)) / (0.15 * H)); l.read = own > 0.96 && gone < 0.5 && here < H;
       if (own > 0 && gone < 1 && here < H + 2 * l.z * unit && !typed) ink.draw(l.trail, { ...b, ...(own > 1 ? Guise.at(1.1, wide) : look).pen, t: Math.min(t, l.end), life: gone ? mix(l.tau, 0, gone) : 1.1 * l.tau, fade: 0.08 * l.tau, alpha: 1 - smooth(0.6, 1, gone) });
       if (l.m && own > -0.04 && own < 1.1) pulling(l, b, t, own);
     }
-    const film = (P.film.y - top) * unit, side = P.film.z * unit; if (film > -side && film < H + side) pictures.film({ x: W / 2, y: film, side, yaw: base.yaw, alpha: smooth(H + side * 0.4, H - side * 0.6, film) });
-    const m = P.lines[P.mine], y = (m.y - top) * unit; if (y < H + 200) pictures.mine({ x: W / 2, y, width: (P.W - 8) * unit, tall: 1.9 * m.z * unit, yaw: base.yaw });
+    const film = (P.film.y - top) * unit, side = P.film.z * unit; if (film > -side && film < H + side) pictures.film({ ...place(film), side, yaw: base.yaw, pitch, alpha: smooth(H + side * 0.4, H - side * 0.6, film) });
+    const m = P.lines[P.mine], y = (m.y - top) * unit; if (y < H + 200) pictures.mine({ ...place(y), width: (P.W - 8) * unit, tall: 1.9 * m.z * unit, yaw: base.yaw, pitch });
     for (const k of blocks) { const on = straight > 0.5 && k.lines.some(l => l.read); if (on !== k.on) k.el.classList.toggle('read', k.on = on); } const ready = smooth(P.input.y - 0.26 * h, P.input.y + 1, goal.y); field.style.opacity = ready * straight; field.inert = ready < 0.5;
   }
   let lines = null, dots = null;

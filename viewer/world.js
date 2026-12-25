@@ -88,7 +88,8 @@ const sight = (P, w = document.documentElement.clientWidth, h = innerHeight) => 
 // ---- scroll to time ----
 // The page stands still at each stop while time goes on, and moves down between them.
 // wave: whether the letters ride a slow wave in depth, which gives them their colors, or stand on a flat page in the same ones. stops: how much of a window's height it takes to get up to speed or slow down. opening: over how long the opening comes to a stop. back: how long the page takes to swing back from a quarter turn or more.
-const SET = { ...Pace.SET, ...Guise.SET, penFrom: -4, penIn: [0.1, 1, 0, 1], widthFrom: -4, widthIn: [1, 0, 1, 0], tailFrom: -4, tailIn: [1, 0, 0.85, 0.3], massChange: false, penBack: 1.09, penGone: 1.42, widthBack: 1.09, widthGone: 1.42, massBack: 1.09, massGone: 1.42, inkBack: 1.1, inkGone: 1.42, wave: true, stops: 0.15, opening: 1, back: 4 };
+// cueAfter: how long the page stands at the title before it says to scroll, and cueOver: over how long that shows up, both in real seconds.
+const SET = { ...Pace.SET, ...Guise.SET, penFrom: -4, penIn: [0.1, 1, 0, 1], widthFrom: -4, widthIn: [1, 0, 1, 0], tailFrom: -4, tailIn: [1, 0, 0.85, 0.3], massChange: false, penBack: 1.09, penGone: 1.42, widthBack: 1.09, widthGone: 1.42, massBack: 1.09, massGone: 1.42, inkBack: 1.1, inkGone: 1.42, wave: true, stops: 0.15, opening: 1, back: 4, cueAfter: 3, cueOver: 1.5 };
 // How many pixels one unit of the page is. A window shows enough of it that a line has let go by the time it gets to the links at the top.
 const fits = (w, h) => w < 760 || h > w ? 'tall' : 'wide', scale = (P, w, h) => Math.min(w / P.W, P.W < 60 ? 17 : 15, h / (P.W < 60 ? 72 : 66));
 function route(P, H, unit, ease = SET.stops, late = 0) {      // H: the window's height, in units. late: how much earlier in the simulation the page opens
@@ -108,7 +109,7 @@ const GO = 2.94, pull = s => -0.65 * smooth(0.38, 1.9, s), sway = s => pull(s) *
 
 // ink: the shared canvas. sheet: holds the text. pictures: { film(box), mine(box), hand(box) }, the three things that are not part of the simulation.
 function create(ink, { sheet, text, track, clock, field, pictures }) {
-  let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, seen = 0, eased = null, now = {}, asking = null, playing = true, resting = false, played = null, put = 0, first = false, K = { ...SET }; const cache = {}, touch = matchMedia('(pointer: coarse)').matches;
+  let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, seen = 0, eased = null, now = {}, asking = null, playing = true, resting = false, played = null, put = 0, first = false, stood = 0, cued = 0, K = { ...SET }; const cache = {}, touch = matchMedia('(pointer: coarse)').matches;
   async function pick(name) {
     const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { const big = l.z > 3; l.pens3 = strip(ink, l.pen, { blue: new Set(l.blue), on: l.pensOn, cut: 2, stars: starry(l) }); const size = b => clamp(1.3 - 0.028 * b, 0.8, 1.3); l.mass3 = strip(ink, l.mass, { big: big ? size : undefined, on: l.massOn, cut: big ? 2 : CUT, stars: starry(l) + 500 }); if (l.id === P.hero) l.pass3 = passing(ink, relay(l, sight(P)), size); if (l.id !== P.letter) l.pen = l.mass = null; } P.dust = strip(ink, P.loose, { stars: 77 }); P.loose = null; return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); wind(); measure(true); if (first) how();
   }
@@ -134,11 +135,14 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
     const goal = way.at(eased), { t } = goal, h = H / unit, top = goal.y - LINE * h, turn = calm ? 0 : sway(t - way.turn); now = { ...goal, top };
     sheet.style.transform = `translate3d(0,${-top * unit}px,0)`; clock.textContent = `t = ${Math.max(0, t + way.late).toFixed(1)} s`;
     const place = y => ({ x: W / 2, y: H / 2, dy: H / 2 - y }), base = { ...place(-top * unit), scale: unit, yaw: yaw + turn, pitch }, straight = 1 - smooth(0, 0.02, Math.hypot(base.yaw, pitch)), far = Guise.at(-99, 1, K);
+    // The word scroll and its arrow are written along with the title, but by pens that look like any other speck. Only once the title has been there to read for a while do they take on the looks of a pen at that
+    // moment, ink and all. t stands still by then, so this one thing on the page goes by real time. Back before the title can be read they are specks again.
+    const there = t > Pace.rest(P, K) - 0.02, ask = there && stood >= K.cueAfter ? 1 : 0; stood = there ? stood + dt : 0; cued += clamp(ask - cued, -dt / K.cueOver, dt / K.cueOver); const cue = Ease.at(Ease.LIST['Ease in-out'], cued);
     P.dust?.draw({ ...base, range: 100 }, { ...far.mass, t });
     for (const l of P.lines) {
       const w = Pace.at(l.clock, t), own = w / l.tau, big = l.z > 3, b = { ...base, range: l.range, flat: K.wave ? 0 : l.deep }, here = (l.y - top) * unit, wide = Math.max(1.3, l.z * unit * (big ? 0.095 : 0.15)), run = s => ({ ...s, t: w, life: s.life * l.tau, fade: s.fade * l.tau }), taken = Ease.at(K.tailOut, (own - K.inkBack) / (K.inkGone - K.inkBack));
       const fast = Math.max(0.02, Pace.speed(l.clock, t));      // tails are in seconds of the page, so whoever goes faster has a longer one, and whoever stops has none
-      const look = Guise.at(own, wide, K, fast / l.tau, Pace.stage(l.clock, t), l.clock.first / l.tau); look.pen.fade *= 1 - 0.97 * smooth(0, 0.1, own) * (1 - Math.min(1, 4 * taken)); l.read = own > 0.93 && own < 1.2 && here > 0 && here < H;      // while a stroke stands, its first end is as clean as its last
+      const look = Guise.at(own, wide, K, fast / l.tau, Pace.stage(l.clock, t), l.clock.first / l.tau, l.cue ? cue : 1); look.pen.fade *= 1 - 0.97 * (l.cue ? cue : 1) * smooth(0, 0.1, own) * (1 - Math.min(1, 4 * taken)); l.read = own > 0.93 && own < 1.2 && here > 0 && here < H && (!l.cue || cue > 0.5);      // while a stroke stands, its first end is as clean as its last
       l.pass3?.draw(b, { ...far.mass, t: w, life: far.mass.life * fast, fade: far.mass.fade * fast }); l.mass3?.draw(b, { ...run(look.mass), width: look.mass.width * (big ? mix(1, 2.6, look.set) : 1), alpha: look.mass.alpha * (big ? mix(1, 1.7, look.set) : 1) }); if (own < 0 || l.id !== P.mine || !pictures.typed()) l.pens3?.draw(b, run(look.pen));
       if (l.id === P.letter && own > -0.3 && own < (K.massChange ? K : SET).massGone) pulling(l, b, w, own);
     }
@@ -157,7 +161,7 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
   sheet.addEventListener('copy', e => { const s = String(getSelection()).replace(/([^\n])\n(?!\n)/g, '$1 '); if (s) { e.clipboardData.setData('text/plain', s); e.preventDefault(); } });      // lines of one paragraph copy as a paragraph
   // For the graphs in the menu: the clocks of the title and of a heading, how much later than in the recording the page is, when it stops after the title, and what time it is.
   const clocks = () => { if (!way) return null; const line = P.lines.find(l => l.tau === 2); return { title: P.lines[P.hero].clock, line: line.clock, text: line.text, tau: line.tau, late: way.late, turn: way.turn, t: now.t }; };
-  const api = { frame, again, how, tune, clocks, find: t => way.find(t - way.late), get turn() { return way && way.turn + way.late; }, get state() { return { ready: !!P, shape, arrived: !!P && !playing, ...now, t: way && now.t + way.late, bodies: P?.bodies, read: P?.lines.filter(l => l.read).length, length: way?.length }; } };
+  const api = { frame, again, how, tune, clocks, find: t => way.find(t - way.late), get turn() { return way && way.turn + way.late; }, get state() { return { ready: !!P, shape, arrived: !!P && !playing, ...now, t: way && now.t + way.late, bodies: P?.bodies, cue: cued, read: P?.lines.filter(l => l.read).length, length: way?.length }; } };
   return api;
 }
 return { SET, create, parse, early, where, relay, sight, route, scale, along };

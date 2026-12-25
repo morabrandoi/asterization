@@ -20,10 +20,10 @@ globalThis.Guise = (() => {
     near: blend(SPECK.near, to.near, f), far: blend(SPECK.far, to.far, f), near2: blend(SPECK.near, to.near2 ?? to.near, f), far2: blend(SPECK.far, to.far2 ?? to.far, f),
     width: mix(SPECK.width, width ?? to.width, thick), alpha: mix(SPECK.alpha, to.alpha, f),
   });
-  // width: the pen's full stroke width. dot(own) is the size of a body's dot, given the size it has when fully itself. unit: a speck's unit of time, in writing times. pace: how much is written in a second as the writing starts.
-  function at(t, width, K = SET, unit = 1, when = t, pace = 1) {
-    const f = apart(when, K, 'pen'), thick = apart(when, K, 'width'), g = K.massChange ? apart(when, K, 'mass') : 0, tail = K.tail * unit, rest = SPECK.fade * unit;
-    return { apart: f, set: g, pen: { ...turn(PEN, f, width, thick), life: tailed(t, K, tail, when, pace), fade: mix(rest, PEN.fade, f), star: 1 - f, vary: 1 - thick }, mass: { ...turn(MASS, g), life: mix(tail, K.massTail * unit, g), fade: mix(rest, MASS.fade * unit, g), star: mix(1, MASS.star, g), vary: 1 - g }, dot: own => own === undefined ? mix(SPECK.dot, PEN.dot, thick) : mix(SPECK.dot, own, g) };
+  // width: the pen's full stroke width. dot(own) is the size of a body's dot, given the size it has when fully itself. unit: a speck's unit of time, in writing times. pace: how much is written in a second as the writing starts. show: how far a pen may stand out at all, from 0, a speck like any other, to 1, all that its moment asks for.
+  function at(t, width, K = SET, unit = 1, when = t, pace = 1, show = 1) {
+    const f = show * apart(when, K, 'pen'), thick = show * apart(when, K, 'width'), g = K.massChange ? apart(when, K, 'mass') : 0, tail = K.tail * unit, rest = SPECK.fade * unit;
+    return { apart: f, set: g, pen: { ...turn(PEN, f, width, thick), life: mix(tail, tailed(t, K, tail, when, pace), show), fade: mix(rest, PEN.fade, f), star: 1 - f, vary: 1 - thick }, mass: { ...turn(MASS, g), life: mix(tail, K.massTail * unit, g), fade: mix(rest, MASS.fade * unit, g), star: mix(1, MASS.star, g), vary: 1 - g }, dot: own => own === undefined ? mix(SPECK.dot, PEN.dot, thick) : mix(SPECK.dot, own, g) };
   }
   return { SET, SPECK, MASS, FULL, at, blend };
 })();

@@ -7,4 +7,4 @@ globalThis.ASTERIZED = [
 {"font":"Pacifico","file":"fonts/Pacifico.json"},
 {"font":"Space Mono","file":"fonts/SpaceMono.json"}
 ];
-globalThis.EMOJI = {"font":"Emoji","file":"fonts/Emoji.json","has":"☆☑☕☝☮☹☺☾♀♂♔♡♢♩♪♫♬⚐⚓⚔⚖⚛⚠⚡✂✉✌✎✓✗✝✡✧❀❄🐭🐮🐱🐵😀😁😂😃😄😅😆😇😈😉😊😋😌😍😏😐😑😒😓😔😕😖😗😘😙😚😛😜😝😞😟😠😡😢😣😥😦😧😨😩😪😫😭😰😱😳😴😵😶😷😸😹😺😻😼😽😾😿🙀"};
+globalThis.EMOJI = {"font":"Emoji","file":"fonts/Emoji.json","has":"⇓☆☑☕☝☮☹☺☾♀♂♔♡♢♩♪♫♬⚐⚓⚔⚖⚛⚠⚡✂✉✌✎✓✗✝✡✧❀❄🐭🐮🐱🐵😀😁😂😃😄😅😆😇😈😉😊😋😌😍😏😐😑😒😓😔😕😖😗😘😙😚😛😜😝😞😟😠😡😢😣😥😦😧😨😩😪😫😭😰😱😳😴😵😶😷😸😹😺😻😼😽😾😿🙀"};

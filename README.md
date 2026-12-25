@@ -14,7 +14,7 @@ make view                                    # open the site at http://localhost
 
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
-- **Home** (`index.html`). A demo of itself: the whole page is one recorded simulation. Every body pulls on every other until its writing starts. From then on a letter is on its own, for good: it is written, it is read, and it drifts apart under its own gravity. Its line keeps a clock of its own, which slows to a crawl while you read and picks up again before the letters leave (`viewer/pace.js`). Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The opening scrolls by itself from t = 0 until the title is up; any scrolling takes over. The three things outside it are the picture of the solver at work, the hand that shows the page can be dragged, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones. The text can be selected, followed and read aloud. Where the simulation cannot run (no WebGL 2, or the recording does not load), the page says the same in ordinary type. Typing `debug` brings up a menu of parameters to try while the page runs (when lines slow down and let go, how pens and masses change color and grow tails, how the page eases), and a choice of view with or without perspective.
+- **Home** (`index.html`). A demo of itself: the whole page is one recorded simulation. Every body pulls on every other until its writing starts. From then on a letter is on its own, for good: it is written, it is read, and it drifts apart under its own gravity. Its line keeps a clock of its own, which slows to a crawl while you read and picks up again before the letters leave (`viewer/pace.js`). Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The opening scrolls by itself from t = 0 until the title is up; any scrolling takes over. If the title has been there for three seconds, `scroll ⇓` shows up below it: those pens wrote it along with the title, looking like any other speck, and only then take on a pen's color, width and ink. The three things outside it are the picture of the solver at work, the hand that shows the page can be dragged, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones. The text can be selected, followed and read aloud. Where the simulation cannot run (no WebGL 2, or the recording does not load), the page says the same in ordinary type. Typing `debug` brings up a menu of parameters to try while the page runs (when lines slow down and let go, how pens and masses change color and grow tails, how the page eases), and a choice of view with or without perspective.
 - **Discovery** (`discovery.html`). How this came to work: masses as control points, the optimizer, solving time against word length, dead ends. Its figures run the real engine.
 - **The app** (`app.html`) has the three tools below.
 
@@ -22,7 +22,7 @@ Everything runs in the browser. There is no server side, and fonts never leave t
 
 ### The page as one simulation
 
-`viewer/world-wide.bin` and `world-tall.bin` are recordings of 899 letters and about 14,000 bodies over 62 and 59 units of time, the first 10 before the page opens. Changing the page's words or layout (`tools/layout.mjs`) means making them again. That needs a Mac with Xcode's command line tools, because the gravity between every pair runs on the graphics chip (`tools/flight.m`):
+`viewer/world-wide.bin` and `world-tall.bin` are recordings of 900 letters and about 14,000 bodies over 62 and 59 units of time, the first 10 before the page opens. Changing the page's words or layout (`tools/layout.mjs`) means making them again. That needs a Mac with Xcode's command line tools, because the gravity between every pair runs on the graphics chip (`tools/flight.m`):
 
 ```bash
 node tools/world.mjs wide work   # run it backwards to where everything starts, then forward once, unaided; about 25 seconds
@@ -103,7 +103,7 @@ DejaVu Sans, Caveat (handwriting), EB Garamond (book serif), Grenze Gotisch (bla
 
 `Emoji` is not on the menu. It lends its faces, cats and symbols to whichever font is chosen. They are DejaVu Sans's own, limited to the ones drawn in outline: a solid shape such as a black star thins to a few spokes. Typing ❤ or ★ gives the outline version.
 
-The six added fonts and the emoji were solved with the browser solver.
+The six added fonts and the emoji were solved with the browser solver, except for ⇓, which came from the command line.
 
 ## Next
 

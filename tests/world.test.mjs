@@ -38,7 +38,7 @@ for (const shape of ['wide', 'tall']) {
     for (const l of P.lines) for (const b of l.pen) for (const z of written(l, b).z) assert.ok(Math.abs(z) < P.W, `a stroke of "${l.text}" is ${z.toFixed(0)} deep, on a page ${P.W} wide`);
   });
   test(`${shape}: says the same as the page does without it`, () => {
-    const blocks = []; for (const l of P.lines) { const last = blocks.at(-1); if (last && l.block !== undefined && last.block === l.block) last.text += ' ' + l.text; else blocks.push({ block: l.block, text: l.text }); } for (const { text } of blocks) assert.ok(page.includes(text.replace(' Scroll to move time.', '')) || ['scroll', 'hello'].includes(text), text);
+    const blocks = []; for (const l of P.lines) { const last = blocks.at(-1); if (last && l.block !== undefined && last.block === l.block) last.text += ' ' + l.text; else blocks.push({ block: l.block, text: l.text }); } for (const { text } of blocks) assert.ok(page.includes(text.replace(' Scroll to move time.', '')) || ['scroll', '⇓', 'hello'].includes(text), text);
     for (const l of P.lines) for (const k of l.links) assert.ok(file('index.html').toString().includes(`href="${k.href}"`), k.href);
   });
   test(`${shape}: scrolling down only ever moves time forward, and reaches the end`, () => {
@@ -92,7 +92,7 @@ for (const shape of ['wide', 'tall']) {
     } }
   });
   test(`${shape}: the opening stops when the title can be read, whatever the menu says, and the rest of the page is where it was`, () => {
-    const title = P.lines[P.hero], cue = P.lines.find(l => l.text === 'scroll'), stop = Pace.rest(P); assert.equal(stop, 10.05);
+    const title = P.lines[P.hero], cues = P.lines.filter(l => l.cue), cue = cues[0], stop = Pace.rest(P); assert.equal(stop, 10.05); assert.deepEqual(cues.map(l => l.text), ['scroll', '⇓']); assert.ok(cues[1].y - cue.y > 2 && cues[1].y - cue.y < 4 && Math.abs(cues[1].x + cues[1].width / 2) < 0.01, 'the arrow is right below the word');
     for (const set of [...TRIES, ...FAR]) {
       const K = settings(set), says = JSON.stringify(set), late = Pace.late(P, K), t = Pace.rest(P, K), c = Pace.line(title, P, K); assert.ok(Math.abs(t - stop) < 1e-9, says);
       for (const l of P.lines) { const c = Pace.line(l, P, K), clock = s => Pace.at(c, s); assert.ok(Math.abs(clock(c.read) / l.tau - 1) < 1e-6, `${says}: ${(clock(c.read) / l.tau).toFixed(3)} of "${l.text}" is written`); assert.ok(clock(-late) > -(l.from + P.before + Pace.LEAD), `${says}: "${l.text}" is from before anybody's lead-up`); for (let s = -late; s < P.T; s += 0.25) assert.ok(clock(s + 0.25) >= clock(s) - 0.02, `${says}: "${l.text}" goes back at ${s.toFixed(2)}`); }

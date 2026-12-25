@@ -12,6 +12,10 @@ globalThis.Tune = (() => {
       ['tail', 'Tail of a free mass', 0.01, 0.6, 0.01, secs, 'How long a trail every loose speck leaves, pens included before and after they write. Higher: longer streaks, so you see more of the motion.'],
       ['massTail', 'Tail near its letter', 0.005, 0.6, 0.005, v => `${v.toFixed(3)} s`, 'How long the trails of the masses around a letter are while it is written. Higher: longer streaks around the words.'],
     ]],
+    ['Scroll and its arrow', 'In real seconds, because t stands still while they show up', [
+      ['cueAfter', 'Show up after', 0, 10, 0.1, secs, 'How long the title has been there to read before the word scroll and its arrow show up. Until then their pens look like any other speck. Click Asterization at the top left to play it again.'],
+      ['cueOver', 'Take this long', 0.1, 5, 0.1, secs, 'Over how long they turn from specks into writing: their color, their width and the ink behind them all grow at once. Higher: they come in more gently.'],
+    ]],
     ['Page', '', [
       ['wave', 'Letters ride a wave', , , , v => v ? 'On' : 'Off', 'Whether letters sit at different depths, on a slow wave through the page, which shows when you drag to the side. Off: the page is flat. The colors stay as they are, though they come from that wave.', []],
       ['opening', 'Opening slows down over', 0.1, 4, 0.1, secs, 'How gradually t itself comes to a stop where the title can be read, as the opening plays. The graphs are drawn over t, so they stay as they are, and everything on the page slows down on top of them. Higher: it starts slowing earlier and takes longer. Click Asterization at the top left to play it again.'],

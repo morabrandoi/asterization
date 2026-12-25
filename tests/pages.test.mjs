@@ -43,6 +43,12 @@ test('what a tab kept from before is put in terms of now, and what is the defaul
 test('with their switch off, masses look the same from start to finish while pens still change', () => {
   const K = { ...World.SET, massChange: false }, rest = Guise.at(-3, 9, K); for (let t = -3; t < 4; t += 0.01) { const l = Guise.at(t, 9, K); assert.deepEqual(l.mass, rest.mass); assert.equal(l.dot(2), rest.dot(2)); } assert.notDeepEqual(Guise.at(1, 9, K).pen, rest.pen); assert.deepEqual(rest.mass, Guise.at(-3, 9).mass);
 });
+test('a pen held back looks like any other speck, and turns bit by bit into what it is at that moment', () => {
+  const K = World.SET; for (const t of [-3, -0.5, 0.4, 0.99, 1, 1.2, 2]) {
+    const at = show => Guise.at(t, 9, K, 0.03, t, 1, show), speck = Guise.at(-99, 9, K, 0.03), pen = Guise.at(t, 9, K, 0.03, t, 1); assert.deepEqual(at(0).pen, speck.pen, `at ${t} it stands out`); assert.equal(at(0).dot(), speck.dot()); assert.deepEqual(at(1).pen, pen.pen); assert.deepEqual(at(0.5).mass, pen.mass, 'and nobody else changes');
+    for (let s = 0; s < 1; s += 0.05) for (const k of ['width', 'alpha', 'life']) { const a = at(s).pen[k], b = at(s + 0.05).pen[k]; assert.ok((b - a) * (pen.pen[k] - speck.pen[k]) >= -1e-12 && Math.abs(b - a) <= 0.0501 * Math.abs(pen.pen[k] - speck.pen[k]) + 1e-9, `${k} jumps at ${t}`); }
+  }
+});
 test('a title that was set to slow down from some moment still does, with a point of its own there', () => {
   const SET = PLAIN(), on = s => Tune.opening(s, SET); assert.deepEqual(on({ titleRead: 9 }), { titleRead: 9 }); assert.deepEqual(on({ titleSlows: 2.75, titleTop: 1, titleStart: 6, titleFirst: 1 }), { titleStart: 6, titleFirst: 1 }, 'nothing to keep if it stays at 1');
   assert.deepEqual(on({ titleSlows: 2, titleStart: 3 }), { titleStart: 3, titleLead: { points: [[2, 1]], eases: [Ease.LIST.Linear, SET.titleLead] } }); const own = { points: [[2.5, 0.4]], eases: ['hold', Ease.LIST.Linear] };

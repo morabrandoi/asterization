@@ -22,9 +22,9 @@ export function layout(shape) {
   const O = SHAPES[shape], L = -O.W / 2 + O.edge, R = -L, lines = [], holds = []; let y = 0;
   const adv = (f, c) => f.glyphs[c]?.advance ?? 0, wide = (f, w) => [...w].reduce((s, c) => s + adv(f, c), 0);
   // One line of type. y: the middle of its small letters. tau: how long writing it takes.
-  function line(text, { x = L, y, z, tau = 1, face = 0, tag = 'p', align = 'left', links = [], block, late = 0 }) {
+  function line(text, { x = L, y, z, tau = 1, face = 0, tag = 'p', align = 'left', links = [], block, late = 0, cue }) {
     const f = fonts[face], width = (wide(f, text.replace(/ /g, '')) + f.space * (text.split(' ').length - 1)) * z; if (align === 'center') x -= width / 2; if (align === 'right') x -= width;
-    const l = { text, x, y, z, tau, face, tag, width, links, letters: [], block, late }; let at = x, i = 0; for (const c of text) { if (c === ' ') at += f.space * z; else { if (!f.glyphs[c]) throw Error(`no ${c}`); l.letters.push({ c, x: at, link: links.some(k => i >= k.from && i < k.to) }); at += adv(f, c) * z; } i += c.length; } lines.push(l); return l;
+    const l = { text, x, y, z, tau, face, tag, width, links, letters: [], block, late, cue }; let at = x, i = 0; for (const c of text) { if (c === ' ') at += f.space * z; else { if (!f.glyphs[c]) throw Error(`no ${c}`); l.letters.push({ c, x: at, link: links.some(k => i >= k.from && i < k.to) }); at += adv(f, c) * z; } i += c.length; } lines.push(l); return l;
   }
   let blocks = 0;
   function flow(text, o) {                             // wrap to a width; [words](address) are links
@@ -37,7 +37,8 @@ export function layout(shape) {
     const down = O.split ? y : end + 5.2, last = flow(p, { x: O.split ? L + full * O.split + O.gap / 2 : L, y: down, z: 1, pitch: 3.6, width: O.split ? full * (1 - O.split) - O.gap / 2 : full }); y = Math.max(end, last);
   }
   const hero = line('asterization', { x: 0, y: 0, z: 1, tau: 5, align: 'center', tag: 'h1' }), k = O.word / hero.width; hero.z = k; hero.x = -O.word / 2; hero.width = O.word; hero.letters.forEach(l => { l.x = hero.x + (l.x + O.word / k / 2) * k; });
-  y = O.split ? 13 : 15; line('scroll', { x: 0, y, z: 1, align: 'center', late: 0.5 }); holds.push({ y: O.split ? 14 : 16, time: 1.9, screens: 0.45 });
+  y = O.split ? 13 : 15; line('scroll', { x: 0, y, z: 1, align: 'center', late: 0.5, cue: true }); line('⇓', { x: 0, y: y + 2.9, z: 1.3, face: 7, align: 'center', late: 0.5, cue: true });      // cue: the page shows these only once it has waited a while (world.js)
+  holds.push({ y: O.split ? 14 : 16, time: 1.9, screens: 0.45 });
   y += O.split ? 9 : 12; say('how'); holds.push({ y: y + 2, time: 4, screens: 1.4, turn: true });
   y += O.split ? 26 : 22; const box = O.s; y += box / 2 + 6; const s = line('s', { x: 0, y, z: O.s, tau: 10, align: 'center', tag: 'i' }); y += box * 0.5 + 7; say('gravity'); holds.push({ y: y + 2, time: 11, screens: 2.6, of: lines.indexOf(s) });
   y += O.split ? 26 : 22; y += box / 2 + 6; const film = { y, z: O.s }; y += box * 0.5 + 7; say('solve'); holds.push({ y: y + 2, time: 2, screens: 1 });

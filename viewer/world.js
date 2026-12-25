@@ -26,7 +26,7 @@ function parse(raw) {                                     // see tools/pack.mjs
 function knots(l, runs, own, { key, before }) {
   const all = [], full = l.turns / 30 * l.tau; let p, last = -Infinity; const reach = t => { if (t - last > key * 1.6) all.push(p = { w: [], x: [], y: [], z: [] }); last = t; }, put = (w, r, i) => { p.w.push(w); for (const d of ['x', 'y', 'z']) p[d].push(r[d][i]); };
   let alone = () => { reach(l.from); for (let i = 0; i <= own.n; i++) put(full * i / own.n, own, i); last = l.out; alone = null; };
-  for (const r of runs) for (let i = 0; i < r.x.length; i++) { const t = (r.from + i) * key - before; if (t > l.from) alone?.(); if (Math.min(Math.abs(t - l.from), Math.abs(t - l.out)) < key / 2) continue; reach(t); put(t < l.from ? t - l.from : full + l.rate * (t - l.out), r, i); if (r.from + i === 0) p.open = true; }
+  for (const r of runs) for (let i = 0; i < r.x.length; i++) { const t = (r.from + i) * key - before; if (t > l.from) alone?.(); if (Math.min(Math.abs(t - l.from), Math.abs(t - l.out)) < key / 2) continue; reach(t); put(t < l.from ? (t - l.from) * l.quick : full + l.rate * (t - l.out), r, i); if (r.from + i === 0) p.open = true; }
   alone?.(); return all;
 }
 // Where a body was long before the recording, if it was in sight as that starts. Its line may well play that (see pace.js). That far from everybody it flies straight on: over the last eight units of time before the
@@ -40,17 +40,6 @@ function along(p, d, i, f) {
 const spot = (body, w) => { const p = body.find(p => w >= p.w[0] && w <= p.w.at(-1)); if (!p) return null; let i = p.w.findLastIndex(x => x <= w); i = Math.min(i, p.w.length - 2); return ['x', 'y', 'z'].map(d => along(p, d, i, (w - p.w[i]) / (p.w[i + 1] - p.w[i]))); };
 // Where a body is by its line's clock, before the recording too
 const where = (body, w) => { const p = body[0], q = spot(body, w); if (q || !p.open || w > p.w[0]) return q; const e = early(p), f = (w - p.w[0]) / Pace.LEAD; return ['x', 'y', 'z'].map((d, k) => p[d][0] + (p[d][0] - e[k]) * f); };
-// The masses of the title all get there as its writing starts, the fast ones from far away. So long before that only the slow ones would be in sight, and the closer it gets the faster everything would seem to go.
-// So before one of them comes into sight there is another one, going the same way just as fast, and before that another. As the writing starts these are further out than everybody. They pull on nobody and fly
-// straight on. box: what is in sight, { half, top, foot } with y down. long: how far back they go, in the title's own time. Gives a list of { w, at, v, b }: where each leaves the box and when, how fast, and whose it is.
-function relay(l, { half, top, foot }, long = 150) {
-  let seed = 11; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, out = [];
-  const sees = p => p && Math.abs(p[0]) < half && -p[1] > top && -p[1] < foot;
-  l.mass.forEach((body, b) => {
-    if (!sees(where(body, -0.02))) return; let w = -0.02; while (w > -long && sees(where(body, w - 0.1))) w -= 0.1; if (w <= -long) return; const a = where(body, w), c = where(body, w + 0.3); if (!a || !c) return; const v = a.map((x, d) => (c[d] - x) / 0.3);
-    while (w > -long) { const q = [(2 * rnd() - 1) * half, -(top + rnd() * (foot - top)), l.deep * (2 * rnd() - 1)], ends = [[half, 0], [-half, 0], [-foot, 1], [-top, 1]].map(([edge, d]) => (edge - q[d]) / v[d]).filter(Number.isFinite), on = Math.min(...ends.filter(t => t > 0)), back = Math.max(...ends.filter(t => t <= 0)); out.push({ w, at: q.map((x, d) => x + on * v[d]), v, b, long: on - back }); w -= Math.max(0.05, on - back); }
-  }); return out;
-}
 // A set of bodies as one strip of points, sorted by stretches of time so that only the present one is drawn. big: how thick each is, blue: which are links, on: where on the wave, cut: points per knot, stars: from which number on they are stars (see ink.js).
 function strip(ink, bodies, { big = () => 1, blue, on, cut = CUT, stars = 0 } = {}) {
   let lo = Infinity, hi = -Infinity, n = 0; for (const b of bodies) for (const p of b) { lo = Math.min(lo, p.w[0]); hi = Math.max(hi, p.w.at(-1)); } if (!(hi > lo)) return null;
@@ -58,12 +47,6 @@ function strip(ink, bodies, { big = () => 1, blue, on, cut = CUT, stars = 0 } = 
   const to = Ink.pack(n), from = [0]; for (const bin of bins) { for (let e = 0; e < bin.length; e += 4) { const [p, a, z, b] = bin.slice(e, e + 4), size = big(b), pair = blue?.has(b) ? 1 : 0, star = Ink.star(stars + b); for (let k = 0; k <= (z - a) * cut; k++) { const i = Math.min(z - 1, a + (k / cut | 0)), f = a + k / cut - i; to.put(along(p, 'x', i, f), along(p, 'y', i, f), along(p, 'z', i, f), mix(p.w[i], p.w[i + 1], f), k < (z - a) * cut, size, pair, on?.[b], star); } } from.push(to.count); }
   const open = bodies.flatMap((body, b) => body.filter(p => p.open && p.w.length > 1).map(p => [p, b])), old = Ink.pack(2 * open.length); for (const [p, b] of open) { const more = [big(b), blue?.has(b) ? 1 : 0, on?.[b], Ink.star(stars + b)]; old.put(...early(p), p.w[0] - Pace.LEAD, true, ...more); old.put(p.x[0], p.y[0], p.z[0], p.w[0], false, ...more); } const past = open.length ? ink.strip(old.buffer, old.count) : null;
   const it = ink.strip(to.buffer, to.count), at = w => clamp(of(w), 0, bins.length); return { draw(base, style) { if (past && style.t - style.life - style.fade < lo && style.alpha > 0.01) ink.draw(past, { ...base, ...style }); const a = from[clamp(at(style.t - style.life - style.fade) - 1, 0, bins.length)], b = from[clamp(at(style.t) + 1, 0, bins.length)]; if (b - a > 1 && style.alpha > 0.01) ink.draw(it, { ...base, ...style, from: a, count: b - a }); } };
-}
-
-// Those as a strip. Each goes on some way past what is in sight, so that nobody appears or vanishes when looked at from the side.
-function passing(ink, all, big) {
-  if (!all.length) return null; const to = Ink.pack(2 * all.length), last = Math.max(...all.map(p => p.w + 90 / Math.hypot(...p.v))); for (const [i, { w, at, v, b, long }] of all.entries()) { const more = 90 / Math.hypot(...v), put = (s, on) => to.put(...at.map((x, d) => x + (s - w) * v[d]), s, on, big(b), 0, 0, Ink.star(i)); put(w - long - more, true); put(w + more, false); }
-  const it = ink.strip(to.buffer, to.count); return { draw(base, style) { if (style.t - style.life - style.fade < last && style.alpha > 0.01) ink.draw(it, { ...base, ...style }); } };
 }
 
 // ---- the real text, see-through, on top of the drawing: it can be selected, copied, followed and read aloud ----
@@ -82,8 +65,6 @@ function type(P, sheet) {
 
 // The numbers of the stars that the bodies of a line are before and after they write
 const starry = l => 1009 * l.id;
-// What is in sight in the opening, with a little to spare
-const sight = (P, w = document.documentElement.clientWidth, h = innerHeight) => { const unit = scale(P, w, h), H = h / unit, way = route(P, H, unit), top = way.at(way.find(P.lines[P.hero].from)).y - LINE * H; return { half: w / unit / 2 + 1, top: top - 1, foot: top + H + 1 }; };
 
 // ---- scroll to time ----
 // The page stands still at each stop while time goes on, and moves down between them.
@@ -111,7 +92,7 @@ const GO = 2.94, pull = s => -0.65 * smooth(0.38, 1.9, s), sway = s => pull(s) *
 function create(ink, { sheet, text, track, clock, field, pictures }) {
   let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, seen = 0, eased = null, now = {}, asking = null, playing = true, resting = false, played = null, put = 0, first = false, stood = 0, cued = 0, K = { ...SET }; const cache = {}, touch = matchMedia('(pointer: coarse)').matches;
   async function pick(name) {
-    const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { const big = l.z > 3; l.pens3 = strip(ink, l.pen, { blue: new Set(l.blue), on: l.pensOn, cut: 2, stars: starry(l) }); const size = b => clamp(1.3 - 0.028 * b, 0.8, 1.3); l.mass3 = strip(ink, l.mass, { big: big ? size : undefined, on: l.massOn, cut: big ? 2 : CUT, stars: starry(l) + 500 }); if (l.id === P.hero) l.pass3 = passing(ink, relay(l, sight(P)), size); if (l.id !== P.letter) l.pen = l.mass = null; } P.dust = strip(ink, P.loose, { stars: 77 }); P.loose = null; return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); wind(); measure(true); if (first) how();
+    const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { const big = l.z > 3; l.pens3 = strip(ink, l.pen, { blue: new Set(l.blue), on: l.pensOn, cut: 2, stars: starry(l) }); const size = b => clamp(1.3 - 0.028 * b, 0.8, 1.3); l.mass3 = strip(ink, l.mass, { big: big ? size : undefined, on: l.massOn, cut: big ? 2 : CUT, stars: starry(l) + 500 }); if (l.id !== P.letter) l.pen = l.mass = null; } P.dust = strip(ink, P.loose, { stars: 77 }); P.loose = null; return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); wind(); measure(true); if (first) how();
   }
   const wind = () => { for (const l of P.lines) l.clock = Pace.line(l, P, K); };      // every line's clock
   function tune(to) { K = { ...SET, ...to }; if (!P) return; const { t } = now; const still = resting && Math.abs(scrollY - put) < 2; wind(); measure(true); if (still) reach(goal()); else if (!playing) { scrollTo({ top: way.find(t), behavior: 'instant' }); eased = null; } }      // nobody has scrolled since the opening: stay with the title
@@ -143,7 +124,7 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
       const w = Pace.at(l.clock, t), own = w / l.tau, big = l.z > 3, b = { ...base, range: l.range, flat: K.wave ? 0 : l.deep }, here = (l.y - top) * unit, wide = Math.max(1.3, l.z * unit * (big ? 0.095 : 0.15)), run = s => ({ ...s, t: w, life: s.life * l.tau, fade: s.fade * l.tau }), taken = Ease.at(K.tailOut, (own - K.inkBack) / (K.inkGone - K.inkBack));
       const fast = Math.max(0.02, Pace.speed(l.clock, t));      // tails are in seconds of the page, so whoever goes faster has a longer one, and whoever stops has none
       const look = Guise.at(own, wide, K, fast / l.tau, Pace.stage(l.clock, t), l.clock.first / l.tau, l.cue ? cue : 1); look.pen.fade *= 1 - 0.97 * (l.cue ? cue : 1) * smooth(0, 0.1, own) * (1 - Math.min(1, 4 * taken)); l.read = own > 0.93 && own < 1.2 && here > 0 && here < H && (!l.cue || cue > 0.5);      // while a stroke stands, its first end is as clean as its last
-      l.pass3?.draw(b, { ...far.mass, t: w, life: far.mass.life * fast, fade: far.mass.fade * fast }); l.mass3?.draw(b, { ...run(look.mass), width: look.mass.width * (big ? mix(1, 2.6, look.set) : 1), alpha: look.mass.alpha * (big ? mix(1, 1.7, look.set) : 1) }); if (own < 0 || l.id !== P.mine || !pictures.typed()) l.pens3?.draw(b, run(look.pen));
+      l.mass3?.draw(b, { ...run(look.mass), width: look.mass.width * (big ? mix(1, 2.6, look.set) : 1), alpha: look.mass.alpha * (big ? mix(1, 1.7, look.set) : 1) }); if (own < 0 || l.id !== P.mine || !pictures.typed()) l.pens3?.draw(b, run(look.pen));
       if (l.id === P.letter && own > -0.3 && own < (K.massChange ? K : SET).massGone) pulling(l, b, w, own);
     }
     const film = (P.film.y - top) * unit, side = P.film.z * unit; if (film > -side && film < H + side) pictures.film({ ...place(film), side, yaw: base.yaw, pitch, alpha: smooth(H + side * 0.4, H - side * 0.6, film) });
@@ -164,5 +145,5 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
   const api = { frame, again, how, tune, clocks, find: t => way.find(t - way.late), get turn() { return way && way.turn + way.late; }, get state() { return { ready: !!P, shape, arrived: !!P && !playing, ...now, t: way && now.t + way.late, bodies: P?.bodies, cue: cued, read: P?.lines.filter(l => l.read).length, length: way?.length }; } };
   return api;
 }
-return { SET, create, parse, early, where, relay, sight, route, scale, along };
+return { SET, create, parse, early, where, route, scale, along };
 })();

@@ -14,12 +14,16 @@ import { fileURLToPath } from 'node:url';
 import { fonts, layout } from './layout.mjs';
 import { curve } from './word.mjs';
 const [shape, folder] = process.argv.slice(2), dir = `${folder}/${shape}`, P = layout(shape); mkdirSync(dir, { recursive: true });
-const BIG = 60, SOFT = 0.05, FAR = 1.5;      // big steps per unit of time. How soft a letter's own gravity is, for its size; then how soft the shared one is, which is as strong
-const K = (P.T + P.before) * BIG, L = P.lines.flatMap(l => l.letters.map(k => ({ line: l.id, c: k.c, g: fonts[l.face].glyphs[k.c], x: k.x, y: l.y, z: l.z, tau: l.tau, deep: k.deep, at: Math.round((l.from + P.before) * BIG), out: Math.round((l.out + P.before) * BIG), turns: l.turns, rate: l.rate })));
+const BIG = 60, SOFT = 0.05, FAR = 1.5, STARS = 170, WEIGHT = 10;      // big steps per unit of time. How soft a letter's own gravity is, for its size; then how soft the shared one is, which is as strong. STARS, WEIGHT: how many stars, and how heavy, see below
+const K = (P.T + P.before) * BIG, L = P.lines.flatMap(l => l.letters.map(k => ({ line: l.id, c: k.c, g: fonts[l.face].glyphs[k.c], x: k.x, y: l.y, z: l.z, tau: l.tau / l.quick, deep: k.deep, at: Math.round((l.from + P.before) * BIG), out: Math.round((l.out + P.before) * BIG), turns: l.turns, rate: l.rate / l.quick })));
 // Specks, to fill the sky. Each is somewhere on the page at some moment, going some way. They feel everybody and weigh nothing.
 let seed = 3; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const loose = Array.from({ length: Math.round(P.end * P.W / 90) }, (_, i, n = Math.round(P.end * P.W / 90)) => { const at = Math.floor(rnd() * K), s = 2 + 5 * rnd(), up = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), flat = Math.sqrt(1 - up * up); return { at, q: [(rnd() - 0.5) * P.W * 1.1, -P.end * i / n, (rnd() - 0.5) * 60], v: [s * flat * Math.cos(a) / 2, s * up / 2, s * flat * Math.sin(a)], m: 0 }; });
 
+// Stars, for the opening: all over the window at the moment the title can be read. Until then they are as heavy as the masses of its letters are in the font, times WEIGHT, so everybody swings round everybody. Then, like a letter
+// whose turn has come, they pull on nobody any more.
+const hero = P.lines[P.hero], kinds = hero.letters.flatMap(k => { const g = fonts[hero.face].glyphs[k.c]; return g.m.slice(g.pens); }).sort((a, b) => a - b), normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), pace = 0.9 * hero.z * hero.quick / hero.tau, high = shape === 'wide' ? 100 : 130;
+for (let i = 0; i < STARS; i++) loose.push({ at: Math.round((Pace.SET.titleRead + P.before) * BIG), q: [(rnd() - 0.5) * P.W * 1.1, (rnd() - 0.5) * high, (rnd() - 0.5) * 50], v: [0, 0, 0].map(() => pace * normal()), m: WEIGHT * kinds[Math.floor(rnd() * kinds.length)] });
 // Each letter from its own size, place and time to the page's.
 const groups = [], soft = [], small = [], rate = [], q = [], v = [], m = []; let N = 0;
 for (const l of L) {

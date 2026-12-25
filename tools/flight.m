@@ -10,7 +10,8 @@
 // everybody still out there has yet to start, and where each of them starts is known. So run time backwards from the end of the page, and let each letter in as its writing starts. That is all of
 // it: one run, nothing to guess. Every step is a leapfrog, and adds whole multiples of a tiny length and speed, so it runs both ways to the last bit.
 //
-// A speck feels everybody out there and weighs nothing, so it can be known at any moment: it joins the run backwards there, and in the run forwards it just goes on.
+// A speck can be known at any moment: it joins the run backwards there, and in the run forwards it just goes on, feeling everybody out there. Most weigh nothing. Those that weigh something pull on everybody up to that moment, and on nobody after it,
+// or the letters that had joined by then would have been somewhere else.
 //
 // Then the real thing: put everyone where that left them, let go, and record what happens.
 #import <Foundation/Foundation.h>
@@ -33,13 +34,14 @@ static void slurp(FILE *h, void *to, size_t bytes) { if (fread(to, 1, bytes, h) 
 static void each(int n, void (^f)(int)) { __block atomic_int next = 0; dispatch_apply(T, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(size_t j) { int i; while ((i = atomic_fetch_add(&next, 1)) < n) f(i); }); }
 static int back = 1;                                     // running backwards
 static inline int out(const Group *o, int k) { return o->len ? k < o->at : !back || k <= o->at; }      // is it out there among the others at big step k. Backwards, a speck joins where it is known
+static inline int tugs(const Group *o, int k) { return o->len ? k < o->at : m[o->from] > 0 && k <= o->at; }      // and does it pull on them
 
 // What the letters that are out there at big step k do to each other and to the specks. Fills A.
 static void shared(int k) { @autoreleasepool {
-  Spot *b = source.contents; int n = 0, heavy = 0; for (int i = 0; i < G; i++) if (out(g + i, k)) { for (int j = g[i].from; j < g[i].from + g[i].n; j++, n++) { put(b + n, Q + 3 * j); b[n].m = m[j]; } if (g[i].len) heavy = n; } if (!n) return;      // the specks come last
+  Spot *b = source.contents; int n = 0, heavy = 0; for (int w = 1; w >= 0; w--) { for (int i = 0; i < G; i++) if (out(g + i, k) && tugs(g + i, k) == w) for (int j = g[i].from; j < g[i].from + g[i].n; j++, n++) { put(b + n, Q + 3 * j); b[n].m = m[j]; } if (w) heavy = n; } if (!n) return;      // whoever pulls comes first
   id<MTLCommandBuffer> cb = [queue commandBuffer]; id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder]; [e setComputePipelineState:code]; float u[2] = { far2, heavy }; [e setBytes:u length:8 atIndex:2]; [e setBuffer:source offset:0 atIndex:0]; [e setBuffer:pulls offset:0 atIndex:1];
   [e dispatchThreads:MTLSizeMake(n, 1, 1) threadsPerThreadgroup:MTLSizeMake(code.threadExecutionWidth, 1, 1)]; [e endEncoding]; [cb commit]; [cb waitUntilCompleted]; if (cb.error) { fprintf(stderr, "%s\n", cb.error.description.UTF8String); exit(1); }
-  const float *p = pulls.contents; for (int i = 0; i < G; i++) if (out(g + i, k)) { for (int d = 0; d < 3 * g[i].n; d++) A[3 * g[i].from + d] = p[d]; p += 3 * g[i].n; }
+  const float *p = pulls.contents; for (int w = 1; w >= 0; w--) for (int i = 0; i < G; i++) if (out(g + i, k) && tugs(g + i, k) == w) { for (int d = 0; d < 3 * g[i].n; d++) A[3 * g[i].from + d] = p[d]; p += 3 * g[i].n; }
 } }
 static void own(const Group *o, double *a) {
   int n = o->n; const double *M = m + o->from, *q = Q + 3 * o->from, e2 = soft2[o - g]; memset(a, 0, 24 * n);

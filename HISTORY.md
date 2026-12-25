@@ -35,6 +35,8 @@ For a long time a letter went back to everybody's gravity after it was read. Tha
 
 **Full strength.** With the puzzle gone there was no reason left to hold gravity back. For a while the page could switch between a tenth and full strength. Now it is always full, so the strength of gravity never changes anywhere on the page. Masses come in about five times as fast as they did at a tenth.
 
+**Heavier bodies in the opening.** Most of what crossed the sky before the title was filler that flew straight and pulled on nobody, so little seemed to happen. Now 170 heavy stars are out there, and the title's own masses are 3.3 times as heavy. The letters do not mind: they are where we start from, and only the way there changes. What goes wrong with too much weight is the view. With stars as heavy as the title's masses, hundreds of bodies from the paragraphs below are dragged up into one ball that hides everything. A twelfth of that makes a cluster that swirls and sinks away in time. A letter's own masses cannot be made heavier for free: at four times the weight it takes the same paths twice as fast.
+
 ### Plain rounds (used until now)
 
 **Idea.** Fly every letter both ways in time from the start of its writing, past the others as they last flew. Do it again until nothing changes. This is known as waveform relaxation.

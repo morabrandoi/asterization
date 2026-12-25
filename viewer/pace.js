@@ -50,7 +50,7 @@ globalThis.Pace = (() => {
     const c = { l, from, read, out, tau, title, once, stay, slows, g1, g0, slow, go, lean, write, stays, rises, times, flat, rise, still, calm, turns, rate: once ? slow : go, real, k: 0, over, settle: Math.min(SETTLE, gap / 2, Math.min(0.1 * tau, once ? 9 : least0 * gap / 2) / Math.max(1e-9, Math.abs(over))), gap };
     // Before its writing starts it really slows down to the speed that starts at, `first`, from `full`. For the title that is as many times as fast as on the graph, or if that is
     // more than was recorded before that, as fast as that allows, but SLOWS times `first` at least. It goes at that speed from when the page opens. The rest come from everybody's speed, and get to be faster than that only if they are written faster.
-    const open = -late(P, K), have = l.out === undefined ? Infinity : l.from + P.before - 0.2, first = real(g0), ahead0 = Math.max(0, slows - open);
+    const open = -late(P, K), have = l.out === undefined ? Infinity : (l.from + P.before - 0.2) * (l.quick ?? 1), first = real(g0), ahead0 = Math.max(0, slows - open);
     // Of a speed on the way there: how much of it is `full`, and what there is besides. It is as far between that and `first` as it is on the graph, or less than `first` if it is meant to get faster from there.
     const share = g => g >= g0 && g0 < 1 ? (g - g0) / (1 - g0) : 0, besides = g => g >= g0 && g0 < 1 ? first * (1 - share(g)) : real(g), most1 = (have - Ease.sum(Ease.map(lean, besides))) / (ahead0 + Ease.sum(Ease.map(lean, share)) || 1e-9);
     const full = title ? Math.min(real(1), Math.max(most1, SLOWS * first)) : Math.max(1, first);
@@ -64,8 +64,9 @@ globalThis.Pace = (() => {
     // everything it was made of still comes and goes out of sight.
     const { rate } = c, off = l.out + (turns - l.turns) / 30 * tau / l.rate - out, back = Math.max(2, Math.abs(off)); return Object.assign(c, { was: l, off, back, bend: rate / l.rate - 1 + off / back });
   }
-  // What the recording needs to know about a line: when its writing starts, and how it is kept from there
-  const tape = (l, P) => { const { out, turns, rate, slow } = line(l, P, TAPE); return { from: snap(line(l, P).from), out, turns, rate, slow }; };
+  // What the recording needs to know about a line: when its writing starts, and how it is kept from there. quick: how many times as fast as the font has it the title is written as it starts. Its masses are that much squared as
+  // heavy, so that is how fast it really goes, and nobody is shown sooner or later than anybody else on their way there.
+  const tape = (l, P) => { const { out, turns, rate, slow } = line(l, P, TAPE), { from, first } = line(l, P); return { from: snap(from), out, turns, rate, slow, quick: l.id === P.hero ? first : 1 }; };
   // How far it still has to go at t, before its writing starts
   function ahead(c, t) {
     if (t >= c.begin) return c.pre - Ease.sum(c.leans, t);

@@ -15,7 +15,7 @@ make view                                    # open the site at http://localhost
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
 - **Home** (`index.html`). A demo of itself, with a switch.
-  - *On*: the whole page is one recorded simulation. Every body pulls on every other, except that a letter is on its own while it is being written, one line after another down the page. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The two things outside it are the picture of the solver at work, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
+  - *On*: the whole page is one recorded simulation. Every body pulls on every other, except that a letter is on its own while it is being written, one line after another down the page. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The opening scrolls by itself from t = 0 until the title is up; any scrolling takes over. The three things outside it are the picture of the solver at work, the hand that shows the page can be dragged, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
   - *Off*: an ordinary page in the same typeface.
 
   The text can always be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.

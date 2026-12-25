@@ -27,8 +27,10 @@ for (const shape of ['wide', 'tall']) {
   });
   test(`${shape}: scrolling down only ever moves time forward, and reaches the end`, () => {
     for (const [w, h] of shape === 'wide' ? [[1280, 800], [1920, 1080], [820, 1180], [1180, 620]] : [[390, 844], [360, 640], [700, 900]]) {
-      const unit = Math.min(w / P.W, shape === 'wide' ? 15 : 17), way = World.route(P, h / unit, unit); let t = -1, y = -1; for (let s = 0; s <= way.length; s += 7) { const n = way.at(s); assert.ok(n.t >= t && n.y >= y, `${w}x${h} at ${s}`); t = n.t; y = n.y; } const end = way.at(way.length); assert.ok(end.t >= Math.max(...P.lines.map(l => l.end)) && end.t <= P.T, `ends at ${end.t} of ${P.T}`);
-      const first = way.at(0).t; assert.ok(first >= P.lines[P.hero].end, 'the title is up before any scrolling');
+      const unit = Math.min(w / P.W, shape === 'wide' ? 15 : 17), way = World.route(P, h / unit, unit); let t = -1, y = -1; for (let s = 0; s <= way.length; s += 7) { const n = way.at(s); assert.ok(n.t >= t && n.y >= y - 1e-9, `${w}x${h} at ${s}`); t = n.t; y = n.y; } const end = way.at(way.length); assert.ok(end.t >= Math.max(...P.lines.map(l => l.end)) && end.t <= P.T, `ends at ${end.t} of ${P.T}`);
+      assert.equal(way.at(0).t, 0); assert.ok(way.at(way.open).t >= P.lines[P.hero].end, 'the title is up where the opening stops');
+      const pace = s => { const a = way.at(s), b = way.at(s + 1); return [(b.y - a.y) * unit, b.t - a.t]; }; for (let s = 1; s < way.length - 12; s++) { const a = pace(s), b = pace(s + 10); assert.ok(Math.abs(b[0] - a[0]) < 0.12 && Math.abs(b[1] - a[1]) < 0.001, `${w}x${h}: a jolt at ${s}`); }
+      for (const t of [3, 6.3, 11, 25, 40]) assert.ok(Math.abs(way.at(way.find(t)).t - t) < 1e-3);
     }
   });
 }

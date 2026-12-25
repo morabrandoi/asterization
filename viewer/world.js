@@ -51,41 +51,61 @@ function type(P, sheet) {
 }
 
 // ---- scroll to time ----
+// The page stands still at each stop while time goes on, and moves down between them. EASE: how much of a window's height it takes to get up to speed or slow down.
+const EASE = 0.15;
 function route(P, H, unit) {                              // H: the window's height, in units
-  const when = Y => P.first + 0.3 + P.rate * Math.max(0, Y - 10) + P.holds.reduce((s, h) => s + (h.y < Y ? h.time : 0), 0), legs = []; let y = (1 - LINE - 0.02) * H, t = when(Math.min(y, P.holds[0]?.y ?? y)), px = 0; const start = t;
+  const when = Y => P.first + 0.3 + P.rate * Math.max(0, Y - 10) + P.holds.reduce((s, h) => s + (h.y < Y ? h.time : 0), 0), legs = []; let y = (1 - LINE - 0.02) * H, t = 0, px = 0; const start = when(Math.min(y, P.holds[0]?.y ?? y));
   const go = (to, until, long, hold) => { if (long > 0) legs.push({ px, long, y0: y, y1: to, t0: t, t1: until, hold }); px += Math.max(0, long); y = to; t = until; };
+  const [stop] = P.holds; go(y, start, start * (stop ? stop.screens / stop.time : 0.25) * H * unit, { opening: true }); const open = px;      // from t = 0 until the title is up, at the pace of the stop it leads into
   for (const h of P.holds) { if (h.y > y) go(h.y, when(h.y), (h.y - y) * unit); go(y, when(y + 1e-6), h.screens * H * unit, h); } go(Math.max(y, P.end), when(P.end), (P.end - y) * unit);
-  return { length: px, start, at(s) { const l = legs.find(l => s < l.px + l.long) ?? legs.at(-1), f = clamp((s - l.px) / l.long); return { y: mix(l.y0, l.y1, f), t: mix(l.t0, l.t1, f), hold: l.hold, f }; }, back(y) { const l = legs.find(l => !l.hold && y <= l.y1) ?? legs.at(-1); return l.px + l.long * clamp((y - l.y0) / (l.y1 - l.y0 || 1)); } };
+  const at = s => {                                       // the average over a stretch around s turns every sudden change of pace into a steady one
+    s = clamp(s, 0, px); const l = legs.find(l => s < l.px + l.long) ?? legs.at(-1), f = clamp((s - l.px) / l.long), w = Math.min(EASE * H * unit, s, px - s); let y = 0, t = 0;
+    if (w < 1e-3) { y = mix(l.y0, l.y1, f); t = mix(l.t0, l.t1, f); } else for (const l of legs) { const a = Math.max(s - w, l.px), b = Math.min(s + w, l.px + l.long); if (b > a) { const f = ((a + b) / 2 - l.px) / l.long, part = (b - a) / (2 * w); y += part * mix(l.y0, l.y1, f); t += part * mix(l.t0, l.t1, f); } }
+    return { y, t, hold: l.hold, f };
+  }, turn = P.holds.find(h => h.turn);
+  return { length: px, start, open, turn: turn ? when(turn.y) : Infinity, at, find(t) { let a = 0, b = px; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; at(m).t < t ? a = m : b = m; } return b; }, back(y) { const l = legs.find(l => !l.hold && y <= l.y1) ?? legs.at(-1); return l.px + l.long * clamp((y - l.y0) / (l.y1 - l.y0 || 1)); } };
 }
+// At the stop after the title a hand shows that the page can be dragged: it taps, drags the page aside and lets go. As the page swings back the title
+// starts to go, slowly at first and at full speed a second later. All in time since the page stopped there.
+const GO = 2.94, pull = s => -0.65 * smooth(0.38, 1.9, s), sway = s => pull(s) * (1 - smooth(GO, 4.5, s)), going = s => 0.85 * (s < GO ? 0 : s < GO + 1 ? (s - GO) ** 2 / 2 : s - GO - 0.5);
 
-// ink: the shared canvas. sheet: holds the text. pictures: { film(box), mine(box) }, the two things that are not part of the simulation.
+// ink: the shared canvas. sheet: holds the text. pictures: { film(box), mine(box), hand(box) }, the three things that are not part of the simulation.
 function create(ink, { sheet, text, track, clock, field, pictures }) {
-  let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, eased = null, played = 0, now = {}, asking = null; const cache = {};
+  let P = null, shape = '', blocks = [], way = null, unit = 1, W = 1, H = 1, seen = 0, eased = null, now = {}, asking = null, playing = true, played = 0, put = 0; const cache = {}, touch = matchMedia('(pointer: coarse)').matches;
   const fits = w => w < 760 ? 'tall' : 'wide';
   async function pick(name) {
     const d = await (cache[name] ??= load(name).then(P => { for (const l of P.lines) { l.trail = writing(ink, l); l.pens3 = specks(ink, l.pen, P); const big = l.z > 3; l.mass3 = specks(ink, l.mass, P, big ? b => clamp(1.3 - 0.028 * b, 0.8, 1.3) : undefined); } P.dust = specks(ink, P.loose, P); return P; })); if (name !== asking) return; P = d; shape = name; blocks = type(P, text); measure(true);
   }
   function measure(force) {
-    const w = document.documentElement.clientWidth, h = innerHeight; if (fits(w) !== asking) { const name = asking = fits(w); pick(name).catch(e => { console.warn(e); delete cache[name]; if (asking === name) { asking = null; api.failed?.(e); } }); } if (!P || (!force && w === W && h === H)) return;
-    const was = way && now.y; W = w; H = h; unit = Math.min(W / P.W, shape === 'wide' ? 15 : 17); way = route(P, H / unit, unit); track.style.height = `${way.length + H}px`; sheet.style.setProperty('--u', `${unit}px`); sheet.style.width = `${P.W * unit}px`; sheet.style.left = `${(W - P.W * unit) / 2}px`;
-    field.style.cssText = `left:calc(var(--u)*${P.input.x + P.W / 2});top:calc(var(--u)*${P.input.y} - 34px)`; if (was && !force && scrollY > 4) scrollTo({ top: way.back(was), behavior: 'instant' }); eased = null;
+    const w = document.documentElement.clientWidth, h = innerHeight; if (fits(w) !== asking) { const name = asking = fits(w); pick(name).catch(e => { console.warn(e); delete cache[name]; if (asking === name) { asking = null; api.failed?.(e); } }); } if (!P || (!force && w === W && h === seen)) return; seen = h;
+    if (!force && w === W && touch && Math.abs(h - H) < 130) { track.style.height = `${way.length + h}px`; return; }      // a phone's address bar coming or going
+    const was = way && now.t; W = w; H = h; unit = Math.min(W / P.W, shape === 'wide' ? 15 : 17); way = route(P, H / unit, unit); track.style.height = `${way.length + H}px`; sheet.style.setProperty('--u', `${unit}px`); sheet.style.width = `${P.W * unit}px`; sheet.style.left = `${(W - P.W * unit) / 2}px`;
+    field.style.cssText = `left:calc(var(--u)*${P.input.x + P.W / 2});top:calc(var(--u)*${P.input.y} - 34px)`; if (was && !force && !playing) scrollTo({ top: way.find(was), behavior: 'instant' }); eased = null;
   }
+  // The opening scrolls by itself, a second a second, and slows to a stop over the last one. Any scrolling takes over from there.
+  const again = () => { playing = true; played = put = 0; eased = null; scrollTo({ top: 0, behavior: 'instant' }); }, take = () => { playing = false; };
+  function play(dt) {
+    if (Math.abs(scrollY - put) > 2) return take(); const left = way.start - played; played = calm || left < 1e-3 ? way.start : played + dt * Math.min(1, Math.sqrt(left)); if (played === way.start) take();
+    eased = way.open * played / way.start; scrollTo({ top: eased, behavior: 'instant' }); put = scrollY;
+  }
+  let finger = null; addEventListener('wheel', e => { if (e.deltaY && !e.ctrlKey) take(); }, { passive: true }); addEventListener('keydown', e => { if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) take(); });
+  addEventListener('touchstart', e => { finger = e.touches[0]; }, { passive: true }); addEventListener('touchmove', e => { const n = e.touches[0], up = Math.abs(n.clientY - finger.clientY); if (up > 6 && up > Math.abs(n.clientX - finger.clientX)) take(); }, { passive: true });
   function frame(dt, yaw, pitch) {
-    measure(); ink.begin(SKY); if (!P) return; const s = clamp(scrollY, 0, way.length); eased = eased === null || calm ? s : s + (eased - s) * Math.exp(-dt / 0.07); if (Math.abs(eased - s) < 0.05) eased = s;
-    const goal = way.at(eased), left = goal.t - played; if (!api.arrived) { played = calm ? goal.t : Math.min(goal.t, played + dt * (1 + 5 * Math.max(0, goal.t - way.start))); if (goal.t - played < 1e-3) api.arrived = true; }      // at first time runs by itself, a second a second, until the first word is up
-    const t = api.arrived ? goal.t : played, h = H / unit, top = goal.y - LINE * h, turn = goal.hold?.turn && !calm ? -0.65 * smooth(0.06, 0.42, goal.f) * (1 - smooth(0.6, 0.94, goal.f)) : 0; now = { ...goal, t, top };
+    measure(); ink.begin(SKY); if (!P) return; if (playing) play(dt); const s = clamp(scrollY, 0, way.length); if (!playing) eased = eased === null || calm ? s : s + (eased - s) * Math.exp(-dt / 0.07); if (Math.abs(eased - s) < 0.05) eased = s;
+    const goal = way.at(eased), { t } = goal, h = H / unit, top = goal.y - LINE * h, turn = calm ? 0 : sway(t - way.turn); now = { ...goal, top };
     sheet.style.transform = `translate3d(0,${-top * unit}px,0)`; clock.textContent = `t = ${t.toFixed(1)} s`;
     const place = y => ({ x: W / 2, y: H / 2, dy: H / 2 - y }), base = { ...place(-top * unit), scale: unit, yaw: yaw + turn, pitch }, straight = 1 - smooth(0, 0.02, Math.hypot(base.yaw, pitch)), far = Guise.at(-9, 1);
     P.dust?.draw({ ...base, range: 100 }, { ...far.mass, t });
     for (const l of P.lines) {
       const own = (t - l.from) / l.tau, wide = Math.max(1.3, l.z * unit * (l.z > 3 ? 0.095 : 0.15)), look = Guise.at(own > 1 ? 1.12 + 2.2 * (own - 1) : own, wide), big = l.z > 3, b = { ...base, range: l.wave }, typed = l.id === P.mine && pictures.typed(), here = (l.y - top) * unit;
       l.mass3?.draw(b, { ...look.mass, t, width: look.mass.width * (big ? mix(1, 2.6, look.apart) : 1), alpha: look.mass.alpha * (big ? mix(1, 1.7, look.apart) : 1) }); if (own < 0 || own > 1) l.pens3?.draw(b, { ...look.pen, life: far.pen.life, width: Math.min(look.pen.width, 5), t });
-      const gone = clamp((0.13 * H - here - 0.5 * l.z * unit * (big ? 1 : 0)) / (0.15 * H)); l.read = own > 0.96 && gone < 0.5 && here < H;
+      const gone = clamp(Math.max((0.13 * H - here - 0.5 * l.z * unit * (big ? 1 : 0)) / (0.15 * H), l.id === P.hero ? going(t - way.turn) : 0)); l.read = own > 0.96 && gone < 0.5 && here < H;
       if (own > 0 && gone < 1 && here < H + 2 * l.z * unit && !typed) ink.draw(l.trail, { ...b, ...(own > 1 ? Guise.at(1.1, wide) : look).pen, t: Math.min(t, l.end), life: gone ? mix(l.tau, 0, gone) : 1.1 * l.tau, fade: 0.08 * l.tau, alpha: 1 - smooth(0.6, 1, gone) });
       if (l.m && own > -0.04 && own < 1.1) pulling(l, b, t, own);
     }
     const film = (P.film.y - top) * unit, side = P.film.z * unit; if (film > -side && film < H + side) pictures.film({ ...place(film), side, yaw: base.yaw, pitch, alpha: smooth(H + side * 0.4, H - side * 0.6, film) });
     const m = P.lines[P.mine], y = (m.y - top) * unit; if (y < H + 200) pictures.mine({ ...place(y), width: (P.W - 8) * unit, tall: 1.9 * m.z * unit, yaw: base.yaw, pitch });
+    const past = t - way.turn; if (past > -0.25 && past < 3.5 && !calm) { const far = a => Math.atanh(a / 1.5) * 1.5 / 2.6 * Math.min(W, 700), long = far(-0.65); pictures.hand({ x: W / 2 - long / 2, y: 0.8 * H, size: clamp(0.076 * H, 38, 70), long, at: far(pull(past)), down: smooth(0.08, 0.34, past) * (1 - smooth(GO - 0.1, GO + 0.2, past)), ring: (past - 0.3) / 0.7, alpha: smooth(-0.25, 0.1, past) * (1 - smooth(GO + 0.05, 3.5, past)) * (1 - smooth(0.02, 0.2, Math.hypot(yaw, pitch))) }); }      // it moves as far as a real drag has to for the same turn (see Tilt in ink.js)
     for (const k of blocks) { const on = straight > 0.5 && k.lines.some(l => l.read); if (on !== k.on) k.el.classList.toggle('read', k.on = on); } const ready = smooth(P.input.y - 0.26 * h, P.input.y + 1, goal.y); field.style.opacity = ready * straight; field.inert = ready < 0.5;
   }
   let lines = null, dots = null;
@@ -95,7 +115,7 @@ function create(ink, { sheet, text, track, clock, field, pictures }) {
     if (!a.count) return; lines = ink.strip(a.buffer, a.count, lines ?? {}); dots = ink.strip(b.buffer, b.count, dots ?? {}); const px = l.z * unit; ink.draw(lines, { ...base, ...FLAT, near: PULL, far: '#5f7fc4', width: Math.max(1.2, px * 0.012), alpha: 0.8 * show }); ink.draw(dots, { ...base, ...FLAT, near: '#a08fa8', far: '#85758e', width: Math.max(6, px * 0.06), alpha: 0.95 * (1 - smooth(1, 1.1, own)) });
   }
   sheet.addEventListener('copy', e => { const s = String(getSelection()).replace(/([^\n])\n(?!\n)/g, '$1 '); if (s) { e.clipboardData.setData('text/plain', s); e.preventDefault(); } });      // lines of one paragraph copy as a paragraph
-  const api = { frame, measure, arrived: false, again() { played = 0; api.arrived = false; eased = null; }, seek: y => way && scrollTo({ top: way.back(y), behavior: 'instant' }), where: () => now, get state() { return { ready: !!P, shape, arrived: api.arrived, ...now, bodies: P?.bodies, read: P?.lines.filter(l => l.read).length, length: way?.length }; }, get data() { return P; } };
+  const api = { frame, measure, again, seek(y) { take(); if (way) scrollTo({ top: way.back(y), behavior: 'instant' }); }, where: () => now, find: t => way.find(t), get state() { return { ready: !!P, shape, arrived: !!P && !playing, ...now, bodies: P?.bodies, read: P?.lines.filter(l => l.read).length, length: way?.length, open: way?.open }; }, get data() { return P; } };
   return api;
 }
 return { create, parse, route };

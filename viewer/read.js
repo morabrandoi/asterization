@@ -136,7 +136,7 @@ function frame(now) {
   if (paged) {                                       // hold the start until the lines on screen have been flown, but not for long
     const short = lines.slice(a, b).some(l => !l.full) && now - waiting < 5000; if (!(waiting && short)) { waiting = 0; again = reel.step(dt, !!tilt.held); }
   }
-  const yaw = tilt.yaw + (paged ? reel.lean() : 0), range = 3.6 * Math.cos(yaw) + wideUnits / 2 * Math.abs(Math.sin(yaw)), cut = (t, x) => Math.max(0, Math.min(Lines.TOTAL, Math.floor((t + Lines.BEFORE) * Lines.PER / Lines.SLICE) + x));
+  const yaw = tilt.yaw + (paged ? reel.lean() : 0), range = 3.6 * Math.abs(Math.cos(yaw)) + wideUnits / 2 * Math.abs(Math.sin(yaw)), cut = (t, x) => Math.max(0, Math.min(Lines.TOTAL, Math.floor((t + Lines.BEFORE) * Lines.PER / Lines.SLICE) + x));
   for (let i = a; i < b; i++) {
     const l = lines[i], goal = calm ? REVEAL : aim(l, top, H); l.used = now;
     if (paged) l.t = again || l.tick !== tick - 1 ? reel.t : l.t + (reel.t - l.t) * Math.min(1, dt * 14);

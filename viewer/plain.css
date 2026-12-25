@@ -1,4 +1,4 @@
-/* The site with the modifier off: ordinary type on paper. Shared by the home page and the discovery page. */
+/* Ordinary type on paper. Shared by the discovery page and the home page. */
 :root{--paper:#fff;--ink:#271b2f;--soft:#6a5b72;--line:#e4dce7;--gold:#ffd36b;--coral:#d8432e;--blue:#2a63c9;--sky:#17131a;--book:'EB Garamond',Garamond,Georgia,serif;--ui:Sora,system-ui,sans-serif;--edge:max(clamp(20px,6vw,96px),calc(50vw - 660px))}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -21,5 +21,5 @@ button:hover,.button:hover{background:color-mix(in srgb,var(--ink) 9%,transparen
 footer{padding:36px var(--edge) 44px;font:400 15px/1.5 var(--ui);color:var(--soft);display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:space-between;border-top:1px solid var(--line)}
 footer nav{display:flex;flex-wrap:wrap;gap:4px 24px}
 footer a{color:var(--ink);min-height:32px}
-header a,.switch{white-space:nowrap}
+header a{white-space:nowrap}
 @media(max-width:620px){header{padding-block:8px;font-size:14px;gap:18px}header nav{gap:18px}}

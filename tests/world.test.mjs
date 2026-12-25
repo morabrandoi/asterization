@@ -1,36 +1,105 @@
-// node --test tests/world.test.mjs    Checks the two recordings of the home page as one simulation (tools/world.mjs).
+// node --test tests/world.test.mjs    Checks the recordings of the home page as one simulation (tools/world.mjs): both shapes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { fonts, layout } from '../tools/layout.mjs';
 import { curve } from '../tools/word.mjs';
-const file = f => readFileSync(new URL(`../viewer/${f}`, import.meta.url)); globalThis.matchMedia = () => ({ matches: false }); for (const f of ['scene.js', 'world.js']) (0, eval)(file(f).toString());
+const file = f => readFileSync(new URL(`../viewer/${f}`, import.meta.url)); globalThis.matchMedia = () => ({ matches: false }); for (const f of ['ease.js', 'guise.js', 'pace.js', 'scene.js', 'world.js', 'curve.js', 'tune.js']) (0, eval)(file(f).toString());
+// Timing within reason, every way of getting from one point to the next, and arrangements people came up with. The graphs let every point go further than this, where specks can come and go in sight.
+const LOOKS = { titleStart: [0.6, 8.25], titleFirst: [0.3, 2], titleRead: [7, 14], titleSlow: [0, 0.3], titleOut: [0, 6], titleGo: [0.15, 4], lineFirst: [0.3, 2], creep: [0, 0.15], lift: [0.05, 3], pace: [0.1, 1], leave: [32, 70] };
+const TRIES = [{}, ...Object.entries(LOOKS).flatMap(([k, ends]) => ends.map(v => ({ [k]: v }))), ...Object.keys(Pace.SET).filter(k => Array.isArray(Pace.SET[k]) || Pace.SET[k].points).flatMap(k => ['Linear', 'Ease in-out', 'Ease out', 'Hold'].map(e => ({ [k]: Ease.LIST[e] }))), { titleStart: 5.15, titleFirst: 0.8, titleSlow: 0.04, titleOut: 2.94, titleGo: 1.5, titleUp: [0.9, 0, 0.9, 0] }, { titleStart: 6.75, titleRead: 9.55, titleIn: [0.54, 0, 0.67, 1], titleAtOnce: true }, { titleStart: 6.75, titleRead: 9.55, titleIn: [0.54, 0, 0.67, 1], titleFirst: 0.5 }, { titleStart: 8.25, titleRead: 12.45, titleSlow: 0.2, titleOut: 4.4, titleGo: 0.5 }, { titleStart: 6.5, titleFirst: 0.2, titleRead: 9.55, titleAtOnce: true }, { titleStart: 6.75, titleFirst: 0.3, titleRead: 9.55, lineFirst: 0.3 }, { titleStart: 9.75, titleFirst: 0.05, titleRead: 12.45, titleSlow: 0, titleIn: [0.2, 0, 0, 1], titleOut: 8 }, { titleStart: 11.75, titleRead: 13.25 }, { titleStart: 6.5, titleFirst: 0.2, titleRead: 9.55, titleLead: { points: [[5.85, 1]], eases: [Ease.LIST.Linear, Ease.LIST['Ease in-out']] } }, { titleLead: { points: [[0.8, 0.5]], eases: ['hold', Ease.LIST.Linear] }, titleIn: { points: [[7.5, 0.6], [8.9, 0.3]], eases: [Ease.LIST.Linear, Ease.LIST['Ease out'], Ease.LIST.Linear] }, titleUp: { points: [[12.5, 0.02]], eases: [Ease.LIST.Linear, Ease.LIST['Ease in']] } }, { lineFirst: 0.3, lineLead: { points: [[-7, 1], [-1, 1]], eases: [Ease.LIST.Linear, Ease.LIST.Linear, Ease.LIST['Ease in-out']] } }, { lineIn: { points: [[0.5, 0.3]], eases: [Ease.LIST.Linear, Ease.LIST.Linear] }, lineStay: { points: [[0.3, 0.03]], eases: [Ease.LIST.Linear, Ease.LIST.Linear] }, lineUp: { points: [[-0.5, 0.2]], eases: [Ease.LIST.Linear, Ease.LIST.Linear] } }, { titleAtOnce: true }, { titleAtOnce: true, titleStart: 5.75, titleRead: 11.75, titleSlow: 0 }, { lineAtOnce: true }];
+// And as far as the graphs go
+const FAR = [...Object.keys(LOOKS).filter(k => k in Tune.LIMITS && !['titleStart', 'titleRead'].includes(k)).flatMap(k => Tune.LIMITS[k].map(v => ({ [k]: v }))), ...[0, 6.5].flatMap(v => [0, 6.5].flatMap(w => [0, 6.5].map(x => ({ titleFirst: w, titleSlow: x, lineFirst: w })))), { titleStart: 15.85, titleRead: 15.9 }, { titleStart: 0.05, titleRead: 0.1 }, { titleStart: 0.05, titleRead: 16, titleIn: [0, 1, 0, 1] }, { titleStart: 5.5, titleRead: 6, titleIn: [0, 1, 0, 1], titleOut: 20 }, { titleFirst: 0, titleIn: Ease.LIST.Hold, titleSlow: 5 }];
+// The title has a point at 12.15, which nothing that comes before it can be put after
+const settings = set => ({ ...Pace.SET, ...(set.titleRead > 12.1 && { titleUp: Ease.LIST['Ease in'] }), ...set });
 const page = file('index.html').toString().replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 for (const shape of ['wide', 'tall']) {
+  const written = (l, b) => { const p = b.find(p => p.w.includes(0)), i = p.w.indexOf(0), n = p.w.findIndex(w => w > l.tau + 1e-6); return { x: p.x.slice(i, n), y: p.y.slice(i, n), z: p.z.slice(i, n) }; };      // where a pen is, from the start of its writing to the end
   const P = World.parse(new Uint8Array(gunzipSync(file(`world-${shape}.bin`)))), plan = layout(shape);
   test(`${shape}: run forward from its start, every letter lands on its shape`, () => {
     assert.equal(P.lines.length, plan.lines.length); assert.equal(P.proof.letters, plan.lines.reduce((s, l) => s + l.letters.length, 0)); assert.equal(P.proof.lost, 0); assert.ok(P.proof.bodies > 10000); let worst = 0;
     for (const l of P.lines) {
       const strokes = plan.lines[l.id].letters.flatMap(k => fonts[l.face].glyphs[k.c].target.map(t => { const c = curve(t, 120); return c.map((v, i) => i % 2 ? -l.y + (v - 0.5) * l.z : k.x + v * l.z); }));
-      for (const p of l.ink) for (let i = 0; i < p.x.length; i += 2) { let near = Infinity; for (const s of strokes) for (let j = 0; j < s.length; j += 2) near = Math.min(near, Math.hypot(s[j] - p.x[i], s[j + 1] - p.y[i])); worst = Math.max(worst, near / l.z); }
+      for (const b of l.pen) { const p = written(l, b); assert.ok(p.x.length > 30); for (let i = 0; i < p.x.length; i += 2) { let near = Infinity; for (const s of strokes) for (let j = 0; j < s.length; j += 2) near = Math.min(near, Math.hypot(s[j] - p.x[i], s[j + 1] - p.y[i])); worst = Math.max(worst, near / l.z); } }
     }
     assert.ok(worst < 0.07, `a pen strays ${worst.toFixed(3)} of a letter's height`);
   });
+  test(`${shape}: a letter leaves by its own gravity, and nobody else's`, () => {
+    const off = [], straight = []; let i = 0; for (const l of P.lines) { if (l.out > P.T - 3) continue; let pen = 0; for (const { c, x: X } of plan.lines[l.id].letters) {
+      const g = fonts[l.face].glyphs[c], first = pen; pen += g.pens; if (i++ % 5) continue; const n = g.m.length, q = g.q.flat(), v = g.v.flat(), a = new Float64Array(3 * n), h = 1 / 600, end = l.turns / 30; let was = null;      // the letter alone, from the font, in writing times
+      const own = () => { a.fill(0); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const d = [0, 1, 2].map(k => q[3 * j + k] - q[3 * i + k]), f = g.m[j] / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 + 0.0025) ** 1.5; for (let k = 0; k < 3; k++) a[3 * i + k] += f * d[k]; } }; own();
+      for (let s = 1; s <= Math.round((end + 1) / h); s++) { for (let d = 0; d < 3 * n; d++) { v[d] += h / 2 * a[d]; q[d] += h * v[d]; } own(); for (let d = 0; d < 3 * n; d++) v[d] += h / 2 * a[d]; if (s === Math.round(end / h)) was = [[...q], [...v]]; }
+      for (let p = 0; p < g.pens; p++) { const at = World.where(l.pen[first + p], (end + 1) * l.tau); if (!at) continue; const far = (x, y) => Math.hypot(at[0] - X - x * l.z, at[1] + l.y - (y - 0.5) * l.z) / l.z; off.push(far(q[3 * p], q[3 * p + 1])); straight.push(far(...[0, 1].map(d => was[0][3 * p + d] + was[1][3 * p + d]))); }
+    } } const at = (a, f) => a.sort((x, y) => x - y)[Math.floor(f * (a.length - 1))]; assert.ok(off.length > 200); assert.ok(at(off, 0.98) < 0.05, `one writing time after it lets go a pen is ${at(off, 0.98).toFixed(3)} of a letter's height off`); assert.ok(at(straight, 0.9) > 0.5, 'and those that stay close to a mass do not just fly straight on');
+  });
   test(`${shape}: the page is a sheet, not a tunnel`, () => {
-    for (const l of P.lines) for (const p of l.ink) for (const z of p.z) assert.ok(Math.abs(z) < P.W, `a stroke of "${l.text}" is ${z.toFixed(0)} deep, on a page ${P.W} wide`);
+    for (const l of P.lines) for (const b of l.pen) for (const z of written(l, b).z) assert.ok(Math.abs(z) < P.W, `a stroke of "${l.text}" is ${z.toFixed(0)} deep, on a page ${P.W} wide`);
   });
   test(`${shape}: says the same as the page does without it`, () => {
     const blocks = []; for (const l of P.lines) { const last = blocks.at(-1); if (last && l.block !== undefined && last.block === l.block) last.text += ' ' + l.text; else blocks.push({ block: l.block, text: l.text }); } for (const { text } of blocks) assert.ok(page.includes(text.replace(' Scroll to move time.', '')) || ['scroll', 'hello'].includes(text), text);
     for (const l of P.lines) for (const k of l.links) assert.ok(file('index.html').toString().includes(`href="${k.href}"`), k.href);
   });
   test(`${shape}: scrolling down only ever moves time forward, and reaches the end`, () => {
-    for (const [w, h] of shape === 'wide' ? [[1280, 800], [1920, 1080], [820, 1180], [1180, 620]] : [[390, 844], [360, 640], [700, 900]]) {
-      const unit = Math.min(w / P.W, shape === 'wide' ? 15 : 17), way = World.route(P, h / unit, unit); let t = -1, y = -1; for (let s = 0; s <= way.length; s += 7) { const n = way.at(s); assert.ok(n.t >= t && n.y >= y - 1e-9, `${w}x${h} at ${s}`); t = n.t; y = n.y; } const end = way.at(way.length); assert.ok(end.t >= Math.max(...P.lines.map(l => l.end)) && end.t <= P.T, `ends at ${end.t} of ${P.T}`);
-      assert.equal(way.at(0).t, 0); assert.ok(way.at(way.open).t >= P.lines[P.hero].end, 'the title is up where the opening stops');
+    for (const [w, h] of shape === 'wide' ? [[1280, 800], [1920, 1080], [1000, 950], [1180, 620]] : [[390, 844], [360, 640], [700, 900], [820, 1180]]) {
+      const unit = World.scale(P, w, h), way = World.route(P, h / unit, unit); let t = -1, y = -1; for (let s = 0; s <= way.length; s += 7) { const n = way.at(s); assert.ok(n.t >= t && n.y >= y - 1e-9, `${w}x${h} at ${s}`); t = n.t; y = n.y; } const end = way.at(way.length); assert.ok(end.t >= Math.max(...P.lines.map(l => l.end)) && end.t <= P.T, `ends at ${end.t} of ${P.T}`);
+      assert.equal(way.at(0).t, 0); for (const late of [-2, 2.4, 9]) { const other = World.route(P, h / unit, unit, World.SET.stops, late), a = way.at(way.find(Pace.rest(P)) + 500), b = other.at(other.find(Pace.rest(P)) + 500); assert.equal(other.at(0).t, -late); assert.ok(Math.abs(a.t - b.t) < 0.02 && Math.abs(a.y - b.y) < 0.02, 'opening earlier or later changes nothing after the title'); } 
       const pace = s => { const a = way.at(s), b = way.at(s + 1); return [(b.y - a.y) * unit, b.t - a.t]; }; for (let s = 1; s < way.length - 12; s++) { const a = pace(s), b = pace(s + 10); assert.ok(Math.abs(b[0] - a[0]) < 0.12 && Math.abs(b[1] - a[1]) < 0.001, `${w}x${h}: a jolt at ${s}`); }
       for (const t of [3, 6.3, 11, 25, 40]) assert.ok(Math.abs(way.at(way.find(t)).t - t) < 1e-3);
+    }
+  });
+  test(`${shape}: every line's own clock slows to a crawl and picks up again, and only the title's ever stops`, () => {
+    for (const l of P.lines) {
+      const c = Pace.line(l, P), speed = t => (Pace.at(c, t + 0.01) - Pace.at(c, t - 0.01)) / 0.02, kept = Pace.tape(l, P); assert.ok(Math.abs(c.from - l.from) < 1e-3); for (const k of ['from', 'out', 'turns', 'rate']) assert.ok(Math.abs(kept[k] - l[k]) < 1e-3, `${l.text}: the recording has another ${k}`);
+      for (let t = 0.02; t < P.T; t += 0.02) assert.ok(speed(t) > (l.id === P.hero ? -1e-9 : 0.001), `"${l.text}" stands still at ${t.toFixed(2)}`); assert.ok(Math.abs(Pace.at(c, l.from)) < 1e-3 && Math.abs(Pace.at(c, c.out - 1e-6) - Pace.at(c, c.out)) < 0.01, 'the clock jumps');
+    }
+    for (const l of P.lines) { const c = Pace.line(l, P), own = Pace.at(c, c.read) / l.tau; assert.ok(Math.abs(own - 1) < 1e-6, `"${l.text}" is complete when it can be read, not ${own.toFixed(3)}`); for (let t = c.from; t < c.out; t += 0.02) assert.ok(Pace.shown(c, t) >= c.slow - 1e-9, `"${l.text}" is slowest then, not at ${t.toFixed(2)}`); assert.ok(c.slow < 0.25 && c.real(c.g0) > 0.9 && c.real(c.g0) < (l.id === P.hero ? 2 : 1.6)); }
+  });
+  test(`${shape}: nothing appears or vanishes in sight`, () => {
+    for (const [w, h] of shape === 'wide' ? [[1280, 800], [2560, 1440], [1000, 950]] : [[390, 844], [360, 800], [1024, 1366]]) {
+      const unit = World.scale(P, w, h), H = h / unit, way = World.route(P, H, unit), half = w / unit / 2, fronts = Array.from({ length: P.T * 20 + 1 }, (_, i) => way.at(way.find(i / 20)).y); let ends = 0;
+      const check = (p, time, who) => { for (const i of [0, p.w.length - 1]) { if (!i && p.open) continue; const t = time(p.w[i]); if (t < 0.11 - P.before || t > P.T - 0.6) continue; ends++; const top = fronts[Math.max(0, Math.round(t * 20))] - 0.74 * H, y = -p.y[i]; assert.ok(y < top + 1 || y > top + H - 1 || Math.abs(p.x[i]) > half - 1, `${w}x${h}: ${who} at ${t.toFixed(2)}, ${p.x[i].toFixed(0)} across and ${(y - top).toFixed(0)} down`); } };
+      for (const l of P.lines) for (const b of [...l.pen, ...l.mass]) for (const p of b) check(p, w => w < 1e-6 ? l.from + w : l.out + (w - l.turns / 30 * l.tau) / l.rate, `a body of "${l.text}"`); for (const p of P.loose.flat()) check(p, w => w, 'a free mass'); assert.ok(ends > 1000);
+    }
+  });
+  test(`${shape}: and nothing does with other timing, within reason`, () => {
+    const [w, h] = shape === 'wide' ? [1280, 800] : [390, 844], unit = World.scale(P, w, h), H = h / unit, way = World.route(P, H, unit), half = w / unit / 2, fronts = Array.from({ length: P.T * 20 + 1 }, (_, i) => way.at(way.find(i / 20)).y), STEP = 0.025;
+    for (const set of TRIES) {
+      let seen = 0, last = 0; const K = Object.keys(set).length ? settings(set) : Pace.SET, open = -Pace.late(P, K), says = JSON.stringify(set); for (const l of P.lines) {
+        const c = Pace.line(l, P, K), clock = Array.from({ length: Math.ceil((P.T - open) / STEP) }, (_, i) => Pace.at(c, open + i * STEP)); for (let i = 1; i < clock.length; i++) assert.ok(clock[i] >= clock[i - 1] - 1e-9 && clock[i] - clock[i - 1] < 0.3, `${says}: the clock of "${l.text}" jumps at ${(open + i * STEP).toFixed(2)}`);
+        for (const b of [...l.pen, ...l.mass]) for (const p of b) for (const i of [0, p.w.length - 1]) { const e = p.w[i]; if (!i && p.open || e <= clock[0] || e >= clock.at(-1)) continue; let a = 0, z = clock.length - 1; while (z - a > 1) { const m = (a + z) >> 1; if (clock[m] < e) a = m; else z = m; } const t = open + a * STEP; if (t > P.T - 0.6) continue; const y = -p.y[i] - (fronts[Math.max(0, Math.round(t * 20))] - 0.74 * H); if (y > 0.05 * H && y < 0.95 * H && Math.abs(p.x[i]) < half - 1) { seen++; last = t; } }
+      } assert.ok(seen <= 5, `${says}: ${seen} in sight, one at ${last.toFixed(1)}`);
+    }
+  });
+  test(`${shape}: before the recording everyone comes from where they were going, without a jerk`, () => {
+    let n = 0; const bends = []; for (const l of P.lines) for (const body of [...l.pen, ...l.mass]) for (const p of body) { if (!p.open || p.w.length < 25) continue; n++; assert.equal(p, body[0]); assert.ok(Math.abs(p.w[0] + l.from + P.before) < 1e-3); const a = World.early(p), far = ['x', 'y', 'z'].map((d, k) => (p[d][0] - a[k]) / Pace.LEAD), j = p.w.findIndex(w => w >= p.w[0] + 0.3), i = j < 0 ? p.w.length - 1 : j, now = ['x', 'y', 'z'].map(d => (p[d][i] - p[d][0]) / (p.w[i] - p.w[0]));
+      const off = Math.hypot(...far.map((v, k) => v - now[k])), fast = Math.hypot(...now); bends.push(off / fast); assert.ok(off < (l.id === P.hero ? 0.3 : 1) + 0.2 * fast, `a body of "${l.text}" comes in at ${far.map(v => v.toFixed(2))} and goes on at ${now.map(v => v.toFixed(2))}`); }
+    assert.ok(n > 40, `${n} in sight as the recording starts`); const mid = bends.sort((a, b) => a - b)[n >> 1]; assert.ok(mid < 0.1, `half of them turn by ${(100 * mid).toFixed(0)}% or more`);
+  });
+  test(`${shape}: before the title's writing starts nobody seems to pick up speed: as many are in sight, as fast, all along`, () => {
+    const title = P.lines[P.hero], range = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1)); for (const [w, h] of shape === 'wide' ? [[1280, 800], [2560, 1440], [1000, 950]] : [[390, 844], [360, 800]]) {
+      const box = World.sight(P, w, h), fill = World.relay(title, box), sees = (x, y, by = 0) => Math.abs(x) < box.half - by && y > box.top + by && y < box.foot - by; assert.ok(fill.length > 100 && fill.length < 6000, `${fill.length} of them`); assert.deepEqual(World.relay(title, box).length, fill.length, 'the same every time');
+      // They do slow down on their way out of the crowd, but nobody gets faster
+      const now = w => fill.filter(p => { const [x, y] = p.at.map((v, d) => v + (w - p.w) * p.v[d]); return sees(x, -y); }).map(p => Math.hypot(p.v[0], p.v[1])), own = w => title.mass.map(b => { const a = World.where(b, w - 0.2), c = World.where(b, w); return a && c && sees(c[0], -c[1]) ? Math.hypot(c[0] - a[0], c[1] - a[1]) / 0.2 : null; }).filter(v => v !== null);
+      const sum = a => a.reduce((s, v) => s + v, 0), last = own(-0.05), speed = sum(last) / last.length; for (const w of [...range(-140, -12, 33), ...range(-11, -0.5, 22)]) { const all = [...now(w), ...own(w)]; assert.ok(Math.abs(all.length / last.length - 1) < 0.15, `${w}: ${all.length} in sight and ${last.length} when the writing starts`); assert.ok(sum(all) / all.length / speed > 0.8, `${w}: they go at ${(sum(all) / all.length).toFixed(2)}, and at ${speed.toFixed(2)} when the writing starts`); }
+      for (const w of range(0, 40, 21)) assert.ok(now(w).length < 3, `${now(w).length} are still there at ${w.toFixed(1)}`);
+    }
+  });
+  test(`${shape}: a pen's color starts as many seconds before the writing as the menu says, on every line and with any timing`, () => {
+    for (const set of [{}, { titleStart: 6, titleFirst: 0.05, titleRead: 8.7, titleSlow: 0 }, { titleStart: 2.75, titleFirst: 0.2, titleRead: 5.8, lineFirst: 0.3 }]) for (const early of [0.3, 2, 4]) { const K = { ...World.SET, ...set, penFrom: -early }; for (const l of P.lines) {
+      const c = Pace.line(l, P, Object.keys(set).length ? K : Pace.SET), look = t => Guise.at(Pace.at(c, t) / l.tau, 9, K, 1, Pace.stage(c, t)).pen.near, plain = look(c.from - 30); assert.equal(look(c.from - early - 0.01), plain, `"${l.text}" has color ${early} s before its writing already`); assert.notEqual(look(c.from - early * 0.5), plain, `"${l.text}" has none yet`); assert.ok(Math.abs(Pace.stage(c, c.read) - 1) < 1e-6 && Math.abs(Pace.stage(c, c.from + 1e-6) - Pace.stage(c, c.from - 1e-6)) < 1e-4);
+    } }
+  });
+  test(`${shape}: the opening stops when the title can be read, whatever the menu says, and the rest of the page is where it was`, () => {
+    const title = P.lines[P.hero], cue = P.lines.find(l => l.text === 'scroll'), stop = Pace.rest(P); assert.equal(stop, 10.05);
+    for (const set of [...TRIES, ...FAR]) {
+      const K = settings(set), says = JSON.stringify(set), late = Pace.late(P, K), t = Pace.rest(P, K), c = Pace.line(title, P, K); assert.ok(Math.abs(t - stop) < 1e-9, says);
+      for (const l of P.lines) { const c = Pace.line(l, P, K), clock = s => Pace.at(c, s); assert.ok(Math.abs(clock(c.read) / l.tau - 1) < 1e-6, `${says}: ${(clock(c.read) / l.tau).toFixed(3)} of "${l.text}" is written`); assert.ok(clock(-late) > -(l.from + P.before + Pace.LEAD), `${says}: "${l.text}" is from before anybody's lead-up`); for (let s = -late; s < P.T; s += 0.25) assert.ok(clock(s + 0.25) >= clock(s) - 0.02, `${says}: "${l.text}" goes back at ${s.toFixed(2)}`); }
+      for (const [x, y] of [[c.slows, 1], [c.slows - 3, 1], [c.from, K.titleFirst], [c.read, K.titleSlow]]) assert.ok(Math.abs(Pace.shown(c, x) - y) < 1e-6, `${says}: it runs at ${Pace.shown(c, x).toFixed(3)}× at ${x.toFixed(2)}, not ${y}×`); assert.ok(Math.abs(Pace.at(c, c.from)) < 1e-6 && Math.abs(c.from + late - K.titleStart) < 0.06, `${says}: it starts when it says`);
+      if (K.titleFirst <= 1 && !c.k && !K.titleLead.points) for (let s = -late; s < c.from - 0.02; s += 0.02) assert.ok(Pace.speed(c, s + 0.02) <= Pace.speed(c, s) + 1e-6, `${says}: the title really speeds up at ${s.toFixed(2)}, before its writing starts`);
+      if (K.lineFirst <= 1 && !K.lineLead.points) for (const l of P.lines) { const c = Pace.line(l, P, K); if (l !== title) for (let s = c.begin; s < c.from - 0.02; s += 0.02) assert.ok(Pace.speed(c, s + 0.02) <= Pace.speed(c, s) + 1e-6, `${says}: "${l.text}" speeds up as it should slow down`); }
+      if (!Object.keys(set).some(k => /^(line|creep|lift)/.test(k))) assert.ok(Math.abs(Pace.at(Pace.line(cue, P, K), t) / cue.tau - 1) < 0.1, 'and so is the word scroll');
     }
   });
 }

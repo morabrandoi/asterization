@@ -8,12 +8,12 @@ globalThis.Lines = (() => {
   const SIZE = 20;
   // Points for a list of bodies. at(body, sample, out) fills a position; samples outside [0, last] are left out.
   function pack(list, last, pair, at, only = () => true) {
-    const from = offsets(list.length), buf = new ArrayBuffer(SIZE * from[TOTAL]), f = new Float32Array(buf), u = new Uint8Array(buf), p = [0, 0, 0]; let k = 0;
+    const from = offsets(list.length), buf = new ArrayBuffer(SIZE * from[TOTAL]), f = new Float32Array(buf), u = new Uint8Array(buf), p = [0, 0, 0], stars = list.map((_, i) => Ink.star(i)); let k = 0;
     for (let c = 0; c < TOTAL; c++) {
       const step = writing(c) ? 1 : COARSE, s0 = c * SLICE, on = s0 + SLICE <= last && only(c);
-      for (const b of list) for (let j = 0; j <= SLICE; j += step, k++) {
+      for (const [i, b] of list.entries()) for (let j = 0; j <= SLICE; j += step, k++) {
         if (on) at(b, s0 + j, p); f[5 * k] = p[0]; f[5 * k + 1] = p[1]; f[5 * k + 2] = p[2]; f[5 * k + 3] = (s0 + j) / PER - BEFORE;
-        u[20 * k + 16] = on && j < SLICE ? 255 : 0; u[20 * k + 17] = 64; u[20 * k + 18] = pair(b);
+        u[20 * k + 16] = on && j < SLICE ? stars[i] : 0; u[20 * k + 17] = 64; u[20 * k + 18] = pair(b);
       }
     }
     return buf;

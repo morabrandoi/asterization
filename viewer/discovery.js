@@ -97,7 +97,7 @@ function oneGravity(word) {
   requestAnimationFrame(function frame(now) {
     requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!seen) return;
     if (!S) { const until = performance.now() + 14; while (performance.now() < until) { const r = it.next(); if (r.done) { S = Scene.show({ ...r.value, width: word.width, deep: depth }); break; } } }
-    const { W, H } = ink.begin(SKY); tilt.step(dt); if (!S) return; clock.step(dt, !!tilt.held); const a = Math.abs(tilt.yaw), wide = word.width * Math.cos(a) + 2 * depth * Math.sin(a);
+    const { W, H } = ink.begin(SKY); tilt.step(dt); if (!S) return; clock.step(dt, !!tilt.held); const a = Math.abs(tilt.yaw), wide = word.width * Math.abs(Math.cos(a)) + 2 * depth * Math.sin(a);
     Scene.draw(S, ink, { x: W / 2, y: H / 2, scale: Math.min(W * 0.86 / wide, H * 0.34), yaw: tilt.yaw, t: clock.t });
   });
   return { get t() { return clock.t; }, get yaw() { return tilt.yaw; }, get ready() { return !!S; } };

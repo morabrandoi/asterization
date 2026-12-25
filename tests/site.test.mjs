@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const root = new URL('../viewer/', import.meta.url);
-for (const f of ['guise', 'sim', 'lines', 'crowd', 'strokes', 'solver', 'fonts']) (0, eval)(readFileSync(new URL(f + '.js', root), 'utf8'));
+for (const f of ['ease', 'guise', 'sim', 'ink', 'lines', 'crowd', 'strokes', 'solver', 'fonts']) (0, eval)(readFileSync(new URL(f + '.js', root), 'utf8'));
 
 const arrive = f => f.glyphs ? f : { ...f, ...JSON.parse(readFileSync(new URL(f.file, root), 'utf8')), rules: ASTERIZED[0].rules };   // what the site does when a font is picked
 
@@ -91,6 +91,11 @@ test('pens and masses look identical at first, and all the ink shows when it is 
   for (const t of [-1.4, -0.6, -0.3, 2]) { const g = Guise.at(t, 9); for (const k in g.mass) assert.ok(g.pen[k] === g.mass[k] || Math.abs(g.pen[k] - g.mass[k]) < 1e-9, `${k} differs at ${t}`); assert.equal(g.dot(), g.dot(0.45)); }
   for (const t of [0.95, 1, 1.015, 1.1, 1.25]) assert.ok(Guise.at(t, 9).pen.life + Guise.at(t, 9).pen.fade >= t - 0.04, `ink is missing at ${t}`);
   const g = Guise.at(1.015, 9); assert.equal(g.pen.near, '#ffd36b'); assert.equal(g.pen.width, 9); assert.ok(g.mass.alpha < 0.5);
+});
+test('any few specks in a row are a mix of stars, mostly white, and pens lose that as they take on ink', () => {
+  const tint = id => { const h = id * 0.618034 % 1; return h < 0.17 ? 'blue' : h < 0.4 ? 'yellow' : h < 0.47 ? 'orange' : 'white'; }, many = Array.from({ length: 5000 }, (_, i) => Ink.star(i)), part = c => many.filter(s => tint(s) === c).length / many.length; for (const s of many) assert.ok(Number.isInteger(s) && s >= 1 && s <= 254);      // as in ink.js
+  assert.ok(part('white') > 0.45 && part('blue') > 0.1 && part('yellow') > 0.15 && part('orange') < 0.12); for (let i = 0; i < 4000; i += 100) assert.ok(new Set(many.slice(i, i + 20)).size > 14);
+  const far = Guise.at(-1.4, 9), near = Guise.at(1.015, 9); assert.deepEqual([far.pen.star, far.pen.vary, far.mass.star, far.mass.vary], [1, 1, 1, 1]); assert.deepEqual([near.pen.star, near.pen.vary], [0, 0]);
 });
 test('a page starts as a cloud, not a sheet, and still reads the same from the front', () => {
   const font = ASTERIZED[0], L = []; let x = -25; for (const c of 'every body pulls on every other body here') { const g = font.glyphs[c]; if (!g) { x += font.space; continue; } L.push({ x, y: -0.5, g, phase: x * 0.11, deep: 14 * Math.sin(x * 0.31) }); x += g.advance; }

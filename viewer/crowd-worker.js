@@ -1,6 +1,6 @@
 // One stretch of a page. All stretches fly together, step by step, and tell each other where their bodies are, so every
 // body on the page pulls on every other. Afterwards this worker hands out finished lines on request.
-importScripts('sim.js', 'lines.js', 'crowd.js');
+importScripts('sim.js', 'ink.js', 'lines.js', 'crowd.js');
 const { BEFORE, AFTER, PER, COARSE } = Lines, SOFT = 0.3;             // softer than writing: a crowd this size only has to flow
 let fonts = [], lines = [], run = 0;
 onmessage = async ({ data, ports }) => {

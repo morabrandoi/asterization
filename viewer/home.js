@@ -1,31 +1,16 @@
-// The home page. With Asterize on, the whole page is one recorded simulation and scrolling moves its time (world.js). Off, it
-// is plain type and the pictures sit in frames.
+// The home page: one recorded simulation, whose time scrolling moves (world.js), and the three pictures that are not part of it.
 {
-const $ = id => document.getElementById(id), root = document.documentElement, all = s => [...document.querySelectorAll(s)];
-const { show, draw, where, fresh, free, Clock, lean, loner, clamp, smooth, mix, calm, SKY, REVEAL, FLAT } = Scene, PULL = '#a9e4ff';
-const ink = Ink($('sky')), frameInk = { get it() { return this.made ??= Ink(document.createElement('canvas')); } };
-let on = root.dataset.mode === 'on', font = null, film = null, last = 0, world = null;
+const $ = id => document.getElementById(id), root = document.documentElement;
+const { show, draw, fresh, free, Clock, lean, clamp, mix, calm, FLAT } = Scene, PULL = '#a9e4ff';
+const ink = Ink($('sky')); let live = true, font = null, film = null, last = 0, world = null;
 
-// ---- the pictures. box is where to draw, p how far through, 0 to 1 ----
-const hero = { clock: Clock(true) }, mine = { clock: Clock(false) }; let single = null, tilts = [], clockwork = 0;
-const turned = () => tilts.reduce((s, t) => s + t.yaw, 0), tipped = () => tilts.reduce((s, t) => s + t.pitch, 0), grabbed = () => tilts.some(t => t.held);
-const fit = (S, box, tall = 0.3) => Math.min(box.w * 0.86 / S.F.width, box.h * tall);
+// ---- the pictures ----
+const mine = { clock: Clock(false) }; let tilt = null, clockwork = 0, masses = { ...Guise.SET, massChange: World.SET.massChange };
 const pictures = {
-  side(ink, box, p) {
-    if (!hero.show) return; const { t } = hero.clock, l = lean(t), turn = 1.25 * smooth(0.1, 0.45, p) * (1 - smooth(0.62, 0.92, p));
-    draw(hero.show, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(hero.show, box, 0.34) * mix(1, 0.8, l), yaw: turned() + l + turn, pitch: tipped() + 0.32 * l + 0.12 * turn, t });
-  },
-  gravity(ink, box, p) {
-    if (!single) return; const t = calm ? REVEAL : mix(-0.4, 1.03, clamp((p - 0.04) / 0.84)), scale = Math.min(box.w * 0.42, box.h * 0.7), { F } = single;
-    draw(single, ink, { x: box.x + box.w / 2, y: box.y + box.h * 0.52, scale, yaw: 0.55 * (1 - smooth(-0.2, 0.75, t)), t, thick: 0.065, told: true, extra(base) {
-      const to = Ink.pack(2 * F.n), pen = where(F, t, 0); for (let b = 1; b < F.n; b++) { const q = where(F, t, b), r2 = q.reduce((s, x, d) => s + (x - pen[d]) ** 2, 0.0025), size = Math.min(3.9, F.m[b] / r2 / 9); to.put(...q, 0, true, size); to.put(...pen, 0, false, size); }
-      ink.draw(fresh(single, ink, 'pull', to), { ...base, ...FLAT, near: PULL, far: '#5f7fc4', width: Math.max(1.2, scale * 0.012), alpha: 0.8 * smooth(-0.35, 0, t) * (1 - smooth(1, 1.03, t)) });      // who is pulling, and how hard
-    } });
-  },
   solve(ink, box, p, alpha = 1) {
     if (!film) return; const n = film.looks.length - 1, at = calm ? n : clamp((p - 0.04) / 0.82) * n, i = Math.min(n - 1, at | 0), f = at - i, A = film.looks[i], B = film.looks[i + 1], P = 61, { yaw = 0, pitch = 0, dy = 0 } = box;
-    const xy = k => [0, 1].map(d => mix(A.pen[2 * k + d], B.pen[2 * k + d], f)), aim = k => [film.aim[2 * k], film.aim[2 * k + 1]], half = film.advance / 2, scale = box.scale ?? Math.min(box.w * 0.42, box.h * 0.7);
-    const base = { x: box.x + box.w / 2, y: box.y + box.h * 0.52, dy, scale, range: 1, yaw, pitch, ...FLAT }, put = (to, [x, y], join) => to.put(x - half, y - 0.5, 0, 0, join), path = (at, step = 1) => { const to = Ink.pack(P); for (let k = 0; k < P; k += step) put(to, at(k), k + step < P); return to; };
+    const xy = k => [0, 1].map(d => mix(A.pen[2 * k + d], B.pen[2 * k + d], f)), aim = k => [film.aim[2 * k], film.aim[2 * k + 1]], half = film.advance / 2, scale = box.scale;
+    const base = { x: box.x, y: box.y, dy, scale, range: 1, yaw, pitch, ...FLAT }, put = (to, [x, y], join) => to.put(x - half, y - 0.5, 0, 0, join), path = (at, step = 1) => { const to = Ink.pack(P); for (let k = 0; k < P; k += step) put(to, at(k), k + step < P); return to; };
     ink.draw(fresh(film, ink, 'aim', path(aim)), { ...base, near: '#4a404e', far: '#4a404e', width: scale * 0.15, alpha });
     const off = Ink.pack(2 * P); for (let k = 0; k < P; k += 3) { put(off, xy(k), true); put(off, aim(k), false); }
     ink.draw(fresh(film, ink, 'off', off), { ...base, near: '#ff6d5e', far: '#ff6d5e', width: Math.max(1.2, scale * 0.012), alpha: 0.9 * alpha });      // how far off it still is
@@ -41,9 +26,6 @@ const pictures = {
     const up = 1 - down, base = { x: x + at + size * 0.2 * up, y: y + size * 0.2 * up, scale: size * (1 + 0.12 * up), yaw: 0.5 + 0.3 * at / long, pitch: 0.5 - 0.3 * up, range: 0.75, ...FLAT, near: '#ffd36b', far: '#ff6d5e' };
     for (const [name, width, dim] of [['back', 0.035, 0.45], ['front', 0.075, 1]]) ink.draw(fresh(S, ink, name, S[name]), { ...base, width: size * width, alpha: alpha * dim });
   },
-  yours(ink, box) {
-    const S = mine.show; if (!S?.F.n) return; const t = mine.clock.t, l = lean(t); draw(S, ink, { x: box.x + box.w / 2, y: box.y + box.h / 2, scale: fit(S, box) * mix(1, 0.8, l), yaw: turned() + l, pitch: tipped() + 0.32 * l, t });
-  },
 };
 
 // A pointing hand in three dimensions: its outline, fingertip first, and the same again behind it for thickness. The fingertip is on the page and the wrist comes towards you.
@@ -55,63 +37,45 @@ const hand = (() => {
 })();
 
 // ---- every frame ----
-const closing = $('yours'), plates = all('.plate').map(cv => ({ cv, cx: cv.getContext('2d'), name: cv.closest('section').dataset.figure, clock: 0 }));
-const near = yes => { if (yes && !mine.near) mine.clock.again(); mine.near = yes; };      // start from the beginning when it comes into view
-const LOOP = { side: 11, gravity: 9, solve: 11, yours: 1 };
-function playing(dt) { hero.clock.step(dt, grabbed()); mine.clock.step(dt, grabbed()); }
-function frames(dt) {
-  near(closing.getBoundingClientRect().top < 0.75 * innerHeight);
-  for (const p of plates) {
-    const r = p.cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) continue; const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; }
-    if (!grabbed()) p.clock = (p.clock + dt / LOOP[p.name]) % 1; const g = frameInk.it; g.begin(SKY, { width: r.width, height: r.height }); pictures[p.name](g, { x: 0, y: 0, w: r.width, h: r.height }, calm ? 1 : p.clock); p.cx.drawImage(g.canvas, 0, 0, w, h);
-  }
-}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-  work(); playing(dt); tilts.forEach(t => t.step(dt)); clockwork = (clockwork + dt / LOOP.solve) % 1; if (on) world.frame(dt, turned(), tipped()); else frames(dt);
+  if (!live) return; requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  work(); mine.clock.step(dt, tilt.held); tilt.step(dt); clockwork = (clockwork + dt / 11) % 1; world.frame(dt, tilt.yaw, tilt.pitch); menu?.step();
 }
-const jobs = []; function fly(text, then, from = font) { jobs.push({ it: Sim.run(text, from), then }); }
-function work() { const end = performance.now() + (hero.show || on ? 3 : 12);      // once there is something to watch, leave the frame to it
-  while (jobs.length && performance.now() < end) { const r = jobs[0].it.next(); if (r.done) jobs.shift().then(r.value); } }
+const jobs = []; function work() { const end = performance.now() + 3; while (jobs.length && performance.now() < end) { const r = jobs[0].it.next(); if (r.done) jobs.shift().then(r.value); } }      // leaves the rest of the frame to the page
 
-// ---- the switch ----
-const dials = all('#mode input'), mark = () => { root.dataset.mode = on ? 'on' : 'off'; dials.forEach(d => { d.checked = d.value === root.dataset.mode; }); };
-const heads = () => all('main>section').map(s => ({ s, y: world.data?.lines.find(l => l.text === s.querySelector('h1,h2').textContent || s.querySelector('h1,h2').textContent.startsWith(l.text + ' '))?.y ?? 0 }));
-function set(yes, keep = true) {                                         // and stay at the same part of the page. keep: remember it for next time
-  if (yes === on) return; const H = innerHeight, here = (!on ? all('main>section').findLast(s => s.getBoundingClientRect().top < H * 0.5) : world.data && heads().findLast(h => h.y <= (world.where().y ?? 0) + 1)?.s) || $('hero'), first = here.id === 'hero';
-  on = yes; mark(); if (keep) try { localStorage.setItem('asterize-mode', root.dataset.mode); } catch { }
-  if (on) { world.measure(true); if (first) world.again(); else world.seek(heads().find(h => h.s === here).y + 9); }
-  else scrollTo({ top: first ? 0 : here.getBoundingClientRect().top + scrollY + 1, behavior: 'instant' });
-}
-mark(); dials.forEach(d => d.addEventListener('change', () => set(d.value === 'on'))); $('on').onclick = () => { set(true); world.again(); };
-// Typing "debug" anywhere brings up a choice of view: without perspective, as the letters are solved, or with. Escape puts it away.
-const lens = $('lens'), look = v => { Ink.eye = +v; lens.querySelector(`[value="${v}"]`).checked = true; }; let typed = '';
-lens.addEventListener('change', e => look(e.target.value)); look('0'); addEventListener('input', e => { if (/debug$/i.test(e.target.value)) lens.hidden = false; });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !lens.hidden) { lens.hidden = true; look('0'); } if (e.key.length === 1) typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'debug') { lens.hidden = false; typed = ''; } });
+// Typing "debug" anywhere brings up a menu of everything that can be tuned (tune.js), and a choice of view: without perspective, as the letters are
+// solved, or with. Escape puts them away.
+const debug = $('debug'), lens = $('lens'), look = v => { Ink.eye = +v; lens.querySelector(`[value="${v}"]`).checked = true; }; let typed = '', menu = null;
+lens.addEventListener('change', e => look(e.target.value)); look('0'); addEventListener('input', e => { if (/debug$/i.test(e.target.value)) debug.hidden = false; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !debug.hidden) { debug.hidden = true; menu?.open(false); look('0'); } if (e.key.length === 1) typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'debug') { debug.hidden = false; typed = ''; } });
+
+// The word at the end is part of the recording until someone types another, which is flown here and now, on its own.
 let asked = 0, emoji = null;
 async function write() {
-  const turn = ++asked, text = $('words').value.trim().replace(/[\ufe0e\ufe0f\u200d]/g, ''); if (!text) return;
+  const turn = ++asked, text = $('say').value.trim().replace(/[\ufe0e\ufe0f\u200d]/g, ''); if (!text || !font) return;
   if (/[^\x20-\x7e]/.test(text)) { try { emoji ??= (await (await fetch('fonts/Emoji.json')).json()).glyphs; } catch { } if (turn !== asked) return; }      // only fetched when someone types one
-  jobs.splice(0, jobs.length, ...jobs.filter(j => j.keep)); fly(text, F => {
-    $('lacks').hidden = !F.missing.length; $('lacks').textContent = `No asterized shape for ${F.missing.join(' ')} yet.`; if (F.n) { free(mine.show); mine.show = show(F); mine.clock.again(); }
-  }, { ...font, glyphs: { ...emoji, ...font.glyphs } });
+  jobs.splice(0, jobs.length, { it: Sim.run(text, { ...font, glyphs: { ...emoji, ...font.glyphs } }), then: F => { if (F.n) { free(mine.show); mine.show = show(F); mine.clock.again(); } } });
 }
-let wait; for (const [a, b] of [['words', 'say'], ['say', 'words']]) $(a).addEventListener('input', () => { $(b).value = $(a).value; clearTimeout(wait); wait = setTimeout(write, 300); });
+let wait; $('say').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(write, 300); });
+
+// The same words in ordinary type, where the simulation cannot run.
+function plain(why) { live = false; delete root.dataset.live; if (why) $('why').textContent = why; if (location.hash) $(location.hash.slice(1))?.scrollIntoView(); }
 
 async function begin() {
-  if (!ink) throw Error('no WebGL 2');
-  world = World.create(ink, { root, sheet: $('sheet'), text: $('type'), track: $('track'), clock: $('clock'), field: $('field'), pictures: {
-    film: b => pictures.solve(ink, { x: b.x, y: b.y, w: 0, h: 0, scale: b.side, yaw: b.yaw, pitch: b.pitch, dy: b.dy }, calm ? 1 : clockwork, b.alpha),
-    hand: b => pictures.hand(ink, b),
-    typed: () => $('say').value.trim() !== 'hello',                       // the word in the recording. Any other is flown here and now, on its own
-    mine(b) { near(true); const S = mine.show; if (this.typed() && S?.F.n) draw(S, ink, { x: b.x, y: b.y, dy: b.dy, scale: Math.min(b.width / S.F.width, b.tall / 1.9), yaw: b.yaw + lean(mine.clock.t), pitch: b.pitch, t: mine.clock.t }); },
-  } }); world.failed = () => { if (on) set(false, false); }; $('type').addEventListener('pointerdown', e => { if (e.target.closest('.read')) e.stopPropagation(); }); $('field').addEventListener('pointerdown', e => e.stopPropagation());
-  tilts = all('[data-drag]').map(e => Tilt(e, { scrolls: true, back: 4 })); requestAnimationFrame(frame);
+  const other = () => $('say').value.trim() !== 'hello';
+  world = World.create(ink, { sheet: $('sheet'), text: $('type'), track: $('track'), clock: $('clock'), field: $('field'), pictures: {
+    typed: other, hand: b => pictures.hand(ink, b),
+    film: b => pictures.solve(ink, { x: b.x, y: b.y, scale: b.side, yaw: b.yaw, pitch: b.pitch, dy: b.dy }, calm ? 1 : clockwork, b.alpha),
+    mine(b) { const S = mine.show, { t } = mine.clock; if (other() && S?.F.n) draw(S, ink, { x: b.x, y: b.y, dy: b.dy, scale: Math.min(b.width / S.F.width, b.tall / 1.9), yaw: b.yaw + lean(t), pitch: b.pitch, t, set: masses }); },
+  } }); world.failed = () => plain('This page is a simulation, and it did not load. Here is what it says. Reload to try again.');
+  $('type').addEventListener('pointerdown', e => { if (e.target.closest('.read')) e.stopPropagation(); }); $('field').addEventListener('pointerdown', e => e.stopPropagation());
+  document.querySelector('.mark').addEventListener('click', e => { if (live && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); history.replaceState(null, '', './'); world.again(); } });
+  document.querySelector('a[href="#how"]').addEventListener('click', () => { if (live) world.how(true); }); if (location.hash === '#how') world.how();
+  tilt = Tilt($('view'), { scrolls: true, back: World.SET.back });
+  menu = Tune.create($('tune'), $('tuning'), { SET: World.SET, graphs: $('curve'), clocks: world.clocks, use(set) { world.tune(set); tilt.back = set.back ?? World.SET.back; masses = { ...Guise.SET, massChange: set.massChange ?? World.SET.massChange }; } }); if (menu.changed) debug.hidden = false; requestAnimationFrame(frame);
   const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f); return r.json(); }, [book, demo] = await Promise.all([get('fonts/EBGaramond.json'), get('demo.json')]);
-  font = book; film = { ...demo.film, on: new Map() };
-  fly('asterization', F => { hero.show = show(F); hero.clock.again(); }); jobs[0].keep = true;
-  jobs.push({ keep: true, it: Sim.flight([loner(film)], book, { before: 0.6, after: 0.3, soft: 0.05 }), then: F => { single = show({ ...F, width: film.advance }); } }); write();
+  font = book; film = { ...demo.film, on: new Map() }; if (other()) write();
 }
-begin().catch(e => { console.warn(e); on = false; mark(); root.dataset.plain = ''; $('mode').disabled = true; $('on').hidden = true; document.querySelector('.switch legend').textContent = 'Asterize needs WebGL 2'; });
-globalThis.home = { set, find: t => world.find(t), get state() { return { on, world: world?.state, hero: hero.clock.t, shown: !!hero.show, single: !!single, mine: mine.show?.F.n ?? 0, jobs: jobs.length, tilt: turned(), tip: tipped() }; } };
+if (ink) begin().catch(console.warn); else plain();
+globalThis.home = { find: t => world.find(t), get state() { return { live, world: world?.state, mine: mine.show?.F.n ?? 0, jobs: jobs.length, tilt: tilt?.yaw, tip: tilt?.pitch }; } };
 }

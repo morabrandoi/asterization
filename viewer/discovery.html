@@ -96,12 +96,12 @@
 
 <section id="world">
 <h2>Then the whole page as one simulation</h2>
-<p>With its switch on, the <a href="./">home page</a> is one recording: 899 letters and 13,885 bodies in one space, for 49 seconds of its own time. Scrolling only moves the clock. Three things sit outside it: the picture of the solver at work, the hand that shows you can drag the page, and any word you type yourself.</p>
-<p>Every body pulls on every other, with one exception. While a letter is being written it is on its own. Lines are written one after another down the page, so while one line holds together, the rest of the page keeps moving, and once it is done its bodies fall back in with everyone else's.</p>
-<p>What has to be found is where everything was at zero. We only know each letter as its writing starts. So we fly every letter from there, forwards and backwards, past the others as they last flew, and do it again until the paths stop changing. That takes eight rounds, about four minutes on a graphics chip. Then we put everything where it was at zero and run it forward once, touching nothing. Every letter forms, and the worst pen strays 2% of a letter's height.</p>
+<p>The <a href="./">home page</a> is one recording: 899 letters and 13,885 bodies in one space, for 62 seconds of its own time, the first ten before the page opens. Scrolling only moves the clock. Three things sit outside it: the picture of the solver at work, the hand that shows you can drag the page, and any word you type yourself.</p>
+<p>Every body pulls on every other until its writing starts. From then on a letter is on its own, for good. That lets each line keep its own clock. It slows to a crawl as the last strokes land, creeps on while you read, and picks up again near the top of the window. Then its pens and masses drift apart, still pulled by each other and by nobody else. The rest of the page keeps moving all the while.</p>
+<p>What has to be found is where everything was at the start. We only know each letter as its writing starts. But nobody comes back from being written, so that is enough. We run time backwards from the end of the page and let each letter in at the moment its writing starts. That is one run, about ten seconds on a graphics chip, with nothing to guess. Then we put everything where that left it and run it forward once, touching nothing. Every letter arrives exactly where and how it should, to the last bit, and as they are written the worst pen strays 2% of a letter's height.</p>
 <ul>
 <li><b>Gravity that never stops made the page too deep.</b> In our first version the whole page kept pulling during the writing too. It worked, but neighbors writing at the same moment flew through each other unless they sat 12 to 20 letter heights apart in depth. The page came out 120 letter heights wide and 22,000 deep, and the smallest turn of the camera emptied the screen. Now it is one sheet with a slow swell in it, and you can turn it.</li>
-<li><b>At full strength, a flat page is chaos.</b> With everything this close together, every round gave a new answer. After seven, a typical letter still ended up 50 letter heights from where the round before had put it. So the gravity they all share is a tenth as strong as the one a letter is written with, and softer up close.</li>
+<li><b>Letters that came back made it a puzzle.</b> At first a line rejoined the others once it had been read. Then where each line started depended on where the rest went, and that depended on it. We flew every letter past the others as they last flew, again and again, until nothing changed. With the gravity they share at a tenth of a letter's own, that took six rounds. At three tenths it never settled, and neither did two cleverer methods. Letting every line leave for good removed the puzzle. Now everybody pulls at full strength all the time.</li>
 <li><b>Big letters are heavy.</b> A letter ten times the size needs masses a thousand times as heavy, and they threw the small print about. Written five times as slowly, it needs only a twenty-fifth of that.</li>
 </ul>
 </section>
@@ -114,7 +114,8 @@
 <tr><td>Solved letters side by side</td><td>Knocked each other 0.6 letter heights out of shape</td><td>Private gravity while writing, or distance in depth</td></tr>
 <tr><td>Every letter of a word at once</td><td>12 minutes for six letters</td><td>One letter at a time, then joined</td></tr>
 <tr><td>Reusing the same five depths along a phrase</td><td>A 21-letter phrase would not hold</td><td>A depth of its own for every letter</td></tr>
-<tr><td>Gravity that never stops, for a whole page</td><td>22,000 letter heights deep, so it could not be turned</td><td>Each letter on its own while it is written</td></tr>
+<tr><td>Gravity that never stops, for a whole page</td><td>22,000 letter heights deep, so it could not be turned</td><td>Each letter on its own once its writing starts</td></tr>
+<tr><td>Lines that rejoin the page after they are read</td><td>Rounds of guessing, which stalled when gravity was three times as strong</td><td>Lines that leave for good, and one run backwards</td></tr>
 <tr><td>Extra masses to lift a page off its plane</td><td>Their pulls cancelled out</td><td>A drift in depth for each letter</td></tr>
 <tr><td>Solid symbols such as ★ and ☯</td><td>Thinned to spokes, or a blob</td><td>Symbols drawn in outline</td></tr>
 </tbody></table></div>
@@ -133,6 +134,7 @@
 <footer><p>Lengths are in x‑heights, the height of a lowercase x. Times are processor time on one core of an Apple M5.</p><nav aria-label="More"><a href="app.html#write">Write</a><a href="app.html#read">Read</a><a href="app.html#make">Add a font</a></nav></footer>
 <script src="sim.js"></script>
 <script src="ink.js"></script>
+<script src="ease.js"></script>
 <script src="guise.js"></script>
 <script src="scene.js"></script>
 <script src="discovery.js"></script>

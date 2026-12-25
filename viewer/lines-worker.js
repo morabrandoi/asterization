@@ -1,4 +1,4 @@
-importScripts('sim.js', 'lines.js');
+importScripts('sim.js', 'ink.js', 'lines.js');
 let fonts = [];
 onmessage = ({ data }) => {
   if (data.fonts) { fonts = data.fonts; return; }

@@ -15,7 +15,7 @@ async function start() {
 }
 function pack(F) {                                   // trails never change once flown, so they go to the graphics card once
   const pens = new Set(F.pens.map(p => p.body)), trail = ink.pack(F.pens.length * F.samples), dust = ink.pack((F.n - pens.size) * Math.ceil(F.samples / 3));
-  const at = (b, s) => 3 * (s * F.n + b), put = (to, b, step) => { for (let s = 0; s < F.samples; s += step) { const o = at(b, s); to.put(F.pos[o], F.pos[o + 1], F.pos[o + 2], F.t0 + s / F.per, s + step < F.samples); } };
+  const at = (b, s) => 3 * (s * F.n + b), put = (to, b, step) => { for (let s = 0; s < F.samples; s += step) { const o = at(b, s); to.put(F.pos[o], F.pos[o + 1], F.pos[o + 2], F.t0 + s / F.per, s + step < F.samples, 1, 0, 0, Ink.star(b)); } };
   for (let b = 0; b < F.n; b++) pens.has(b) ? put(trail, b, 1) : put(dust, b, 3);
   if (strips) for (const s of Object.values(strips)) ink.free(s);
   strips = { trail: ink.strip(trail.buffer, trail.count), dust: ink.strip(dust.buffer, dust.count), dots: ink.strip(new ArrayBuffer(20), 1, {}) }; F.isPen = pens;
@@ -33,17 +33,17 @@ function dots(F, look) {                                   // where every body i
   for (let b = 0; b < F.n; b++) {
     const pen = F.isPen.has(b); if (!pen && !masses) continue;
     const o = 3 * (i * F.n + b), p = o + 3 * F.n, q = [0, 1, 2].map(d => F.pos[o + d] * (1 - f) + F.pos[p + d] * f), size = look.dot(pen ? undefined : 0.45 + 0.22 * Math.log1p(F.m[b]));
-    to.put(...q, 0, true, size, pen ? 0 : 1); to.put(...q, 0, false, size, pen ? 0 : 1);
+    to.put(...q, 0, true, size, pen ? 0 : 1, 0, Ink.star(b)); to.put(...q, 0, false, size, pen ? 0 : 1);
   }
   return ink.strip(to.buffer, to.count, strips.dots);
 }
 function draw(dt) {
   const { W, H } = ink.begin(Library.SKY); tilt.step(dt); if (!flight?.n) return;
   const yaw = tilt.yaw + lean(), pitch = tilt.pitch + 0.32 * lean(), scale = Math.min(W * 0.86 / flight.width, H * 0.62 / flight.height, H * 0.3) * (0.5 + 0.5 * smooth(-1.3, 0.55, t));
-  const width = Math.max(1.6, scale * 0.09), range = 2.3 * Math.cos(yaw) + flight.width / 2 * Math.abs(Math.sin(yaw)), base = { x: W / 2, y: H / 2, scale, yaw, pitch, range }, look = Guise.at(t, width);
+  const width = Math.max(1.6, scale * 0.09), range = 2.3 * Math.abs(Math.cos(yaw)) + flight.width / 2 * Math.abs(Math.sin(yaw)), base = { x: W / 2, y: H / 2, scale, yaw, pitch, range }, look = Guise.at(t, width);
   if ($('masses').checked) ink.draw(strips.dust, { ...base, ...look.mass, t });
   ink.draw(strips.trail, { ...base, ...look.pen, t });
-  strips.dots = dots(flight, look); ink.draw(strips.dots, { ...base, near: look.pen.near, far: look.pen.far, near2: look.mass.near, far2: look.mass.far, t: 1, life: 9, fade: 0.1, width: Math.max(3.4, width) });
+  strips.dots = dots(flight, look); ink.draw(strips.dots, { ...base, near: look.pen.near, far: look.pen.far, near2: look.mass.near, far2: look.mass.far, t: 1, life: 9, fade: 0.1, width: Math.max(3.4, width), star: look.pen.star, star2: look.mass.star, vary: look.pen.vary });
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!view.on) return;

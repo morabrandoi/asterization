@@ -14,11 +14,7 @@ make view                                    # open the site at http://localhost
 
 Everything runs in the browser. There is no server side, and fonts never leave the computer.
 
-- **Home** (`index.html`). A demo of itself, with a switch.
-  - *On*: the whole page is one recorded simulation. Every body pulls on every other, except that a letter is on its own while it is being written, one line after another down the page. Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The opening scrolls by itself from t = 0 until the title is up; any scrolling takes over. The three things outside it are the picture of the solver at work, the hand that shows the page can be dragged, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones.
-  - *Off*: an ordinary page in the same typeface.
-
-  The text can always be selected, followed and read aloud. Without WebGL 2 the page is simply the ordinary one.
+- **Home** (`index.html`). A demo of itself: the whole page is one recorded simulation. Every body pulls on every other until its writing starts. From then on a letter is on its own, for good: it is written, it is read, and it drifts apart under its own gravity. Its line keeps a clock of its own, which slows to a crawl while you read and picks up again before the letters leave (`viewer/pace.js`). Scrolling pans down it and moves its time, both ways, and `t` in the corner says where you are. The opening scrolls by itself from t = 0 until the title is up; any scrolling takes over. The three things outside it are the picture of the solver at work, the hand that shows the page can be dragged, and any word you type yourself. `viewer/world.js` plays the recording; there is one for wide windows and one for phones. The text can be selected, followed and read aloud. Where the simulation cannot run (no WebGL 2, or the recording does not load), the page says the same in ordinary type. Typing `debug` brings up a menu of parameters to try while the page runs (when lines slow down and let go, how pens and masses change color and grow tails, how the page eases), and a choice of view with or without perspective.
 - **Discovery** (`discovery.html`). How this came to work: masses as control points, the optimizer, solving time against word length, dead ends. Its figures run the real engine.
 - **The app** (`app.html`) has the three tools below.
 
@@ -26,20 +22,22 @@ Everything runs in the browser. There is no server side, and fonts never leave t
 
 ### The page as one simulation
 
-`viewer/world-wide.bin` and `world-tall.bin` are recordings of 899 letters and about 14,000 bodies over 49 and 45 units of time. Changing the page's words or layout (`tools/layout.mjs`) means making them again. That needs a Mac with Xcode's command line tools, because the gravity between every pair runs on the graphics chip (`tools/flight.m`):
+`viewer/world-wide.bin` and `world-tall.bin` are recordings of 899 letters and about 14,000 bodies over 62 and 59 units of time, the first 10 before the page opens. Changing the page's words or layout (`tools/layout.mjs`) means making them again. That needs a Mac with Xcode's command line tools, because the gravity between every pair runs on the graphics chip (`tools/flight.m`):
 
 ```bash
-node tools/world.mjs wide work   # find where everything starts, then run it forward once, unaided; about 4 minutes
+node tools/world.mjs wide work   # run it backwards to where everything starts, then forward once, unaided; about 25 seconds
 node tools/pack.mjs wide work    # write viewer/world-wide.bin; then the same two for tall
 ```
 
-While a letter is being written it has its own gravity, the one its font was solved with. The rest of the time there is one gravity for every body on the page, a tenth as strong and softer up close; at full strength the motion is chaotic and nothing settles. Lines are written one after another down the page. Each round flies every letter both ways in time from the start of its writing, among all the others as they last flew. When a round changes nothing, the separate flights are one motion. What is recorded is a single run forward from t = 0.
+While a letter is on its own it has its own gravity, the one its font was solved with, and how slowly its clock runs changes nothing in it. So the parameters can be tried without recording again: paths are kept by each line's own clock. Until then the letters that are on their way are shown a little earlier or later than the simulation had them. Typing "debug" on the home page brings them up: graphs of points and easings for what happens over time (`viewer/tune.js`, `viewer/curve.js`, `viewer/ease.js`), sliders for the rest. Clicking a curve adds a point to it, and clicking its name shows it by itself. Timing that needs the title to come from longer ago than was recorded carries it straight back from where the recording starts, since that far out hardly anything pulls on it. The title's masses all arrive as its writing starts, the fast ones from farthest away, so on their own they would make the sky seem to speed up. Some 1,200 light specks that nothing pulls on cross it before them, as many and as fast, and are out of sight by then: they are the only bodies on the page that are not part of the simulation. To make new timing the real one, put it in `SET` in `viewer/pace.js` and record again. The title is readable at `titleRead`, and the rest of the page follows from that. Before its writing starts a letter is in one gravity with every body on the page that is not being written yet.
 
-- **Write.** Type words and watch them assemble. Drag to look from the side; let go and it swings back to straight on. *Emoji* opens every symbol there is; they work with any font.
+That gravity is as strong as a letter's own, and only softer up close. The specks that fill the sky feel everybody and weigh nothing, so each can be put on the page at a moment of its own. Nobody comes back from being written, so at any moment where everybody still out there has to arrive is known. The page is run backwards from its end, each letter joining as its writing starts, and that one run gives where everything was at the start. Every step adds whole multiples of a tiny length and speed, so running forward again undoes it to the last bit. What is recorded is that single run forward. When letters did come back after they were read, finding the start took rounds of guessing, which stalled at three tenths of this strength. [HISTORY.md](HISTORY.md) has that and everything else we tried.
+
+- **Write.** Type words and watch them assemble. Drag to turn them, as far round as you like; let go and they swing back to straight on, the short way. *Emoji* opens every symbol there is; they work with any font.
 - **Read.** Open any Wikipedia article. *Scroll to animate* makes scrolling time: lines gather at the bottom of the screen, hold while you read, and scatter at the top. *Whole page at once* puts every line on one clock with Play and a scrubber. The masses stay in view while you read unless you check *Hide masses while reading*. *One gravity for the whole page* makes every body in the article pull on every other before and after the writing. Links work.
 - **Add a font.** Drop in a font file and watch every letter being solved. a to z takes 10 seconds to 2 minutes on a 10-core M5 depending on the font, longer with *Slow motion* on. The result is remembered in that browser. *Download spec* saves the chosen font as the file described below.
 
-Pens and masses start out as identical specks, so nothing gives the words away. Pens take on ink, weight and color only as the reading moment nears, then turn back into specks (`viewer/guise.js`).
+Pens and masses start out as the same kind of speck, so nothing gives the words away. Each is a star of its own: most are faint and a few are bright, and most are white, some a little yellow or orange, some a little blue. Masses keep most of that next to a letter. Pens take on ink, weight and color only as the reading moment nears, then turn back into specks (`viewer/guise.js`).
 
 Color is distance from the viewer: gold is near, coral is far, and it blends smoothly along each stroke. Links in articles use a pair of blues the same way.
 
@@ -57,6 +55,8 @@ Color is distance from the viewer: gold is near, coral is far, and it blends smo
 | Before writing starts | Shared: every body in the sentence pulls on every other |
 | While writing (one *writing-time*) | Private: each letter feels only its own masses |
 | After | Shared again |
+
+That is the app. On the home page a letter stays private after it is written, and never comes back.
 
 The start of writing is the only state that is solved. Everything earlier is that state run backwards in shared gravity, so flying forward from the distant past really does arrive at the words. This works because the stepping method (leapfrog) is time-reversible. Private gravity is the one concession: solving a whole sentence in one gravity works (see Next) but is not in the app yet. On an article, "shared" means one line of text, usually hundreds of bodies, unless *One gravity for the whole page* is on.
 
@@ -107,12 +107,14 @@ The six added fonts and the emoji were solved with the browser solver.
 
 ## Next
 
+What has been tried so far, and why it did or did not work, is in [HISTORY.md](HISTORY.md).
+
 - **Ink width from speed.** A slow pen pools, a fast one thins. Choosing pen speed from `thickness` would let thick-thin fonts come out of the motion itself.
 - **Closer to the font.** Letters typically sit within 0.05% of x-height of their centre line, but corners are rounded and strokes stop at centre lines.
 - **One gravity all the time, writing included.** Works for whole words (`tools/word.mjs`, shown on the Discovery page) but is not in the app yet. Solving a word's letters all together gets slow quickly: 6, 42, 58, 175, 287 and 723 seconds of processor time for 1 to 6 letters (the middle of three runs, except one run of 6), and 7 letters had not finished after 945. Much faster: start from the letters already solved, set them 12 x-heights apart in depth, which the front view cannot see, and re-solve each against the others' moving pull, a few rounds. That joins a 35-letter sentence in 14 seconds. Neighbours need at least 4 x-heights of depth between them; at 0 or 1 it fails.
 
 ## Tests
 
-`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that in the recordings of the whole page every letter lands on its shape and time only moves forward as you scroll down, and that the whole-page gravity agrees with adding up every pair.
+`make test` checks that the stepping reverses, that fonts split into sensible strokes, that the site's own engine draws every saved letter on its line (including when flown forward from the rewound past), that the browser solver turns a plain shape into a letter drawn by gravity alone, that a saved font can be redrawn from its file alone, that solved letters can be joined in one gravity, that in the recordings of the whole page every letter lands on its shape and then leaves by its own gravity alone, that time only moves forward as you scroll down, and that the whole-page gravity agrees with adding up every pair.
 
 DejaVu Sans ships under its own licence (`viewer/fonts/LICENSE_DEJAVU`), and so do the emoji. The other six are under the SIL Open Font License 1.1 (`viewer/fonts/LICENSE_*`), as are the asterized versions of them here. Article text is fetched live from Wikipedia (CC BY-SA 4.0) and is not stored here.

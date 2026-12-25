@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="on">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Asterize</title>
 <meta name="description" content="A font modifier, like bold or italic, that draws letters with gravity. Specks drift through space, and from one direction only their trails line up into words.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22' stroke='%23ffb066' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Sora:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&family=Sora:wght@300;400;600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Grenze+Gotisch&family=Oxanium&family=Pacifico&family=Space+Mono&display=swap">
 <link rel="preload" href="demo.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="plain.css">
@@ -14,56 +14,37 @@
 <script>
 // Links from before the tools had their own page still work.
 if (/^#(write|read|make)$/.test(location.hash)) location.replace('app.html' + location.hash);
-try { if (localStorage.getItem('asterize-mode') === 'off') document.documentElement.dataset.mode = 'off'; } catch { }
+document.documentElement.dataset.live = '';
 </script>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
-<a class="mark off" href="./">Asterize</a>
-<nav class="off" aria-label="Pages"><a href="#how">How it works</a><a href="discovery.html">Discovery</a><a href="app.html#write">Open the app</a></nav>
-<fieldset class="switch" id="mode"><legend>Asterize</legend>
-<label title="Ordinary type"><input type="radio" name="mode" value="off"><span>Off</span></label><label title="The whole page as one simulation: scrolling moves time"><input type="radio" name="mode" value="on" checked><span>On</span></label>
-</fieldset>
+<a class="mark" href="./">Asterization</a>
+<nav aria-label="Pages"><a href="#how">How it works</a><a href="discovery.html">Discovery</a><a href="app.html#write">Open the app</a></nav>
 </header>
-<fieldset class="switch" id="lens" hidden><legend>View</legend>
+<div id="debug" hidden>
+<div id="curve" role="group" aria-label="Easing graphs" hidden></div>
+<div id="tune" role="group" aria-label="Parameters" hidden></div>
+<button id="tuning" type="button" aria-expanded="false" aria-controls="tune curve">Parameters</button>
+<fieldset class="pick" id="lens"><legend>View</legend>
 <label title="No perspective: how the letters are solved"><input type="radio" name="lens" value="0" checked><span>Isometric</span></label><label title="As an eye a little way off would see it"><input type="radio" name="lens" value="1.4"><span>Projective</span></label>
 </fieldset>
-<div id="world"><div id="track"></div><div class="view" id="view" data-drag><div id="sheet"><div id="type"></div><div id="field"><input id="say" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false"></div></div></div><output id="clock" aria-hidden="true">t = 0.0 s</output></div>
+</div>
+<div id="world"><div id="track"></div><div class="view" id="view"><div id="sheet"><div id="type"></div><div id="field"><input id="say" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false"></div></div></div><output id="clock" aria-hidden="true">t = 0.0 s</output></div>
 <main>
 <section id="hero">
-<div class="pin">
 <h1>asterization</h1>
-<div class="lead">
+<div class="pair">
 <p class="styles"><b>Bold.</b> <i>Italic.</i> <u>Underlined.</u> <span>Asterized.</span></p>
 <p>A font modifier that draws letters with gravity. Specks drift through space, and for a moment, from where you sit, their trails line up into words.</p>
-<p class="act"><button class="main" id="on">Asterize this page</button><a class="button" href="app.html#write">Write your own</a></p>
-</div>
-</div>
-</section>
-
-<section class="scene" id="how" data-figure="side">
-<div class="pin">
-<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the word with the arrow keys"><canvas class="plate" role="img" aria-label="The word asterization, turning until its letters come apart into loose strokes"></canvas></div>
-<div class="say"><h2>It only reads from here.</h2><p>Each stroke is the trail of a speck falling through space. The strokes sit at different depths, so they line up from one direction only: yours. Drag to look from the side.</p></div>
+<p id="why" role="status">This page is a simulation that needs JavaScript and WebGL 2. Here is what it says.</p>
 </div>
 </section>
-
-<section class="scene" id="gravity" data-figure="gravity">
-<div class="pin">
-<div class="stage"><canvas class="plate" role="img" aria-label="One pen drawing the letter s while masses sweep past it"></canvas></div>
-<div class="say"><h2>Nothing steers the pen but gravity.</h2><p>This s is one pen and thirteen moving masses. Each mass sweeps past, tugs the pen round its part of the curve, and leaves.</p></div>
-</div>
-</section>
-
-<section class="scene" id="solve" data-figure="solve">
-<div class="pin">
-<div class="stage"><canvas class="plate" role="img" aria-label="A solver turning a scribble into the letter s, step by step"></canvas></div>
-<div class="say"><h2>Every letter is found, not drawn.</h2><p>It starts as a bad guess. Springs hold the pen on the letter while a solver works out where each mass should start. Then the springs let go, and what is left holds on gravity alone.</p></div>
-</div>
-</section>
-
-<section class="flow" id="fonts">
+<section id="how" class="pair"><h2>It only reads from here.</h2><p>Each stroke is the trail of a speck falling through space. The strokes sit at different depths, so they line up from one direction only: yours. Drag to look from the side.</p></section>
+<section id="gravity" class="pair"><h2>Nothing steers the pen but gravity.</h2><p>This s is one pen and thirteen moving masses. Each mass sweeps past, tugs the pen round its part of the curve, and leaves.</p></section>
+<section id="solve" class="pair"><h2>Every letter is found, not drawn.</h2><p>It starts as a bad guess. Springs hold the pen on the letter while a solver works out where each mass should start. Then the springs let go, and what is left holds on gravity alone.</p></section>
+<section id="fonts">
 <div class="pair"><h2>Bring your own font.</h2><p>Seven come ready. Drop in another and your browser solves it, letter by letter, while you watch. <a href="app.html#make">Add a font</a></p></div>
 <ul class="faces">
 <li data-face="0">EB Garamond</li>
@@ -76,30 +57,24 @@ try { if (localStorage.getItem('asterize-mode') === 'off') document.documentElem
 <li data-face="7">😃😻♡♫☕⚓</li>
 </ul>
 </section>
-
-<section class="flow" id="page">
+<section id="page">
 <div class="pair"><h2>Then read a whole page in it.</h2><p>Open any Wikipedia article and scroll. Lines gather as they arrive, hold while you read, and scatter as they leave. <a href="app.html#read">Read an article</a></p></div>
 <p class="big">386,587</p>
 <p>moving bodies in the article on gravity.</p>
 <img src="page.jpg" width="1600" height="900" alt="A page of asterized text, its lower lines still gathering out of loose specks" loading="lazy">
 </section>
-
-<section id="yours" data-figure="yours">
-<div class="stage" data-drag tabindex="0" role="group" aria-label="Turn the words with the arrow keys"><canvas class="plate" role="img" aria-label="Your words, drawn by gravity"></canvas></div>
-<div class="say">
-<h2>Now write something.</h2>
-<input id="words" type="text" value="hello" maxlength="24" aria-label="Words to asterize" autocomplete="off" spellcheck="false">
-<p id="lacks" role="status" hidden></p>
-<p class="links"><a href="app.html#write">Open the full tool</a> <a href="discovery.html">See how we found it</a></p>
-</div>
-</section>
+<section id="yours" class="pair"><h2>Now write something.</h2><p><a href="app.html#write">Open the full tool</a> <a href="discovery.html">See how we found it</a></p></section>
 </main>
-<footer class="off"><p>Everything runs in your browser. Fonts you add never leave your computer.</p><nav aria-label="More"><a href="app.html#write">Write</a><a href="app.html#read">Read</a><a href="app.html#make">Add a font</a><a href="discovery.html">Discovery</a></nav></footer>
+<footer><p>Everything runs in your browser. Fonts you add never leave your computer.</p><nav aria-label="More"><a href="app.html#write">Write</a><a href="app.html#read">Read</a><a href="app.html#make">Add a font</a><a href="discovery.html">Discovery</a></nav></footer>
 <script src="sim.js"></script>
 <script src="ink.js"></script>
+<script src="ease.js"></script>
 <script src="guise.js"></script>
 <script src="scene.js"></script>
+<script src="pace.js"></script>
 <script src="world.js"></script>
+<script src="curve.js"></script>
+<script src="tune.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

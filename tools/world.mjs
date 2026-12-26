@@ -14,16 +14,21 @@ import { fileURLToPath } from 'node:url';
 import { fonts, layout } from './layout.mjs';
 import { curve } from './word.mjs';
 const [shape, folder] = process.argv.slice(2), dir = `${folder}/${shape}`, P = layout(shape); mkdirSync(dir, { recursive: true });
-const BIG = 60, SOFT = 0.05, FAR = 1.5, STARS = 170, WEIGHT = 10;      // big steps per unit of time. How soft a letter's own gravity is, for its size; then how soft the shared one is, which is as strong. STARS, WEIGHT: how many stars, and how heavy, see below
+const BIG = 60, SOFT = 0.05, FAR = 1.5, SPECK = 5;      // big steps per unit of time. How soft a letter's own gravity is, for its size; then how soft the shared one is, which is as strong. SPECK: how heavy a speck is, see below
 const K = (P.T + P.before) * BIG, L = P.lines.flatMap(l => l.letters.map(k => ({ line: l.id, c: k.c, g: fonts[l.face].glyphs[k.c], x: k.x, y: l.y, z: l.z, tau: l.tau / l.quick, deep: k.deep, at: Math.round((l.from + P.before) * BIG), out: Math.round((l.out + P.before) * BIG), turns: l.turns, rate: l.rate / l.quick })));
-// Specks, to fill the sky. Each is somewhere on the page at some moment, going some way. They feel everybody and weigh nothing.
-let seed = 3; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const loose = Array.from({ length: Math.round(P.end * P.W / 90) }, (_, i, n = Math.round(P.end * P.W / 90)) => { const at = Math.floor(rnd() * K), s = 2 + 5 * rnd(), up = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), flat = Math.sqrt(1 - up * up); return { at, q: [(rnd() - 0.5) * P.W * 1.1, -P.end * i / n, (rnd() - 0.5) * 60], v: [s * flat * Math.cos(a) / 2, s * up / 2, s * flat * Math.sin(a)], m: 0 }; });
+// Specks, for the sky. Each is somewhere on the page at some moment, going some way. They feel everybody, and until that moment they pull on everybody too. After it they weigh nothing: letters that joined the run backwards before them have to land where they do.
+let seed = 3; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), around = m => m * (0.4 + 1.2 * rnd());
+const loose = Array.from({ length: Math.round(P.end * P.W / 90) }, (_, i, n = Math.round(P.end * P.W / 90)) => { const at = Math.floor(rnd() * K), s = 2 + 5 * rnd(), up = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), flat = Math.sqrt(1 - up * up); return { at, q: [(rnd() - 0.5) * P.W * 1.1, -P.end * i / n, (rnd() - 0.5) * 60], v: [s * flat * Math.cos(a) / 2, s * up / 2, s * flat * Math.sin(a)], m: around(SPECK) }; });
 
-// Stars, for the opening: all over the window at the moment the title can be read. Until then they are as heavy as the masses of its letters are in the font, times WEIGHT, so everybody swings round everybody. Then, like a letter
-// whose turn has come, they pull on nobody any more.
-const hero = P.lines[P.hero], kinds = hero.letters.flatMap(k => { const g = fonts[hero.face].glyphs[k.c]; return g.m.slice(g.pens); }).sort((a, b) => a - b), normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), pace = 0.9 * hero.z * hero.quick / hero.tau, high = shape === 'wide' ? 100 : 130;
-for (let i = 0; i < STARS; i++) loose.push({ at: Math.round((Pace.SET.titleRead + P.before) * BIG), q: [(rnd() - 0.5) * P.W * 1.1, (rnd() - 0.5) * high, (rnd() - 0.5) * 50], v: [0, 0, 0].map(() => pace * normal()), m: WEIGHT * kinds[Math.floor(rnd() * kinds.length)] });
+// And a swarm round the title. Most of it is known as the writing of that starts: a wide disc that turns about the middle of the word, held together by the title's own masses. Before that it is wound up with them, and from then on
+// the title is on its own and lets it go. The rest is a ring that turns round the word as that can be read, held together by its own weight. Both are specks like the others.
+// n: how many, and all of their weight. at: when. x, y, deep: how far out, hole: how much of that is empty. turn: how fast, next to going round in a circle, and stray: how much of that everyone has in a way of their own.
+const hero = P.lines[P.hero], held = L.slice(0, hero.letters.length).reduce((s, l) => s + l.g.m.reduce((a, b) => a + b) * l.z ** 3 / l.tau ** 2, 0), [size, heavy] = shape === 'wide' ? [1, 2500] : [0.42, 1500];
+const SWARM = [{ n: 1200, weight: heavy, held, at: hero.from, x: 50, y: 26, deep: 10, hole: 0, turn: 0.6, stray: 0.17 }, { n: 300, weight: heavy, held: 0, at: Pace.SET.titleRead, x: 52, y: 30, deep: 8, hole: 0.6, turn: 1, stray: 0.15 }];
+for (const { n, weight, held, at, x, y, deep, hole, turn, stray } of SWARM) for (let i = 0; i < n; i++) {
+  const a = 2 * Math.PI * rnd(), out = (hole + (1 - hole) * Math.sqrt(rnd())) * (0.8 + 0.4 * rnd()), q = [size * x * out * Math.cos(a), (size + 1) / 2 * y * out * Math.sin(a), size * deep * normal()], r = Math.hypot(...q), round = Math.sqrt((held + weight) * Math.min(1, r / (size * x)) / Math.hypot(r, 5));      // 5: nobody races round the middle
+  loose.push({ at: Math.round((at + P.before) * BIG), q, v: [-turn * q[1] / r, turn * q[0] / r, 0].map(v => round * (v + stray * normal())), m: around(weight / n) });
+}
 // Each letter from its own size, place and time to the page's.
 const groups = [], soft = [], small = [], rate = [], q = [], v = [], m = []; let N = 0;
 for (const l of L) {

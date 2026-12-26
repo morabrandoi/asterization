@@ -10,7 +10,7 @@
 // everybody still out there has yet to start, and where each of them starts is known. So run time backwards from the end of the page, and let each letter in as its writing starts. That is all of
 // it: one run, nothing to guess. Every step is a leapfrog, and adds whole multiples of a tiny length and speed, so it runs both ways to the last bit.
 //
-// A speck can be known at any moment: it joins the run backwards there, and in the run forwards it just goes on, feeling everybody out there. Most weigh nothing. Those that weigh something pull on everybody up to that moment, and on nobody after it,
+// A speck can be known at any moment: it joins the run backwards there, and in the run forwards it just goes on, feeling everybody out there. It pulls on everybody up to that moment, and on nobody after it,
 // or the letters that had joined by then would have been somewhere else.
 //
 // Then the real thing: put everyone where that left them, let go, and record what happens.

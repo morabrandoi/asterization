@@ -31,11 +31,21 @@ For a long time a letter went back to everybody's gravity after it was read. Tha
 
 **What it costs.** A line that has been read no longer stirs up the lines still to come. In stills at the same moments we could not tell the difference.
 
-**The specks in the background.** They never leave, so at first we set them where they are as the page ends, and ran them backwards with the rest. At full strength the crowd threw them all out of sight, and the sky was empty for the first 12 units of time. Now they feel everybody and weigh nothing. Nobody's path depends on theirs, so each is put on the page at a moment of its own.
+**The specks in the background.** They never leave, so at first we set them where they are as the page ends, and ran them backwards with the rest. At full strength the crowd threw them all out of sight, and the sky was empty for the first 12 units of time. So each is now put on the page at a moment of its own. For a while they felt everybody and weighed nothing. Now they pull on everybody too, up to that moment. After it they cannot: letters written later joined the backward run first, and would miss their places.
 
 **Full strength.** With the puzzle gone there was no reason left to hold gravity back. For a while the page could switch between a tenth and full strength. Now it is always full, so the strength of gravity never changes anywhere on the page. Masses come in about five times as fast as they did at a tenth.
 
-**Heavier bodies in the opening.** Most of what crossed the sky before the title was filler that flew straight and pulled on nobody, so little seemed to happen. Now 170 heavy stars are out there, and the title's own masses are 3.3 times as heavy. The letters do not mind: they are where we start from, and only the way there changes. What goes wrong with too much weight is the view. With stars as heavy as the title's masses, hundreds of bodies from the paragraphs below are dragged up into one ball that hides everything. A twelfth of that makes a cluster that swirls and sinks away in time. A letter's own masses cannot be made heavier for free: at four times the weight it takes the same paths twice as fast.
+**Heavier bodies in the opening.** Most of what crossed the sky before the title was filler that flew straight and pulled on nobody, so little seemed to happen. We put 170 heavy stars out there instead, and made the title's own masses 3.3 times as heavy. The letters do not mind: they are where we start from, and only the way there changes. What goes wrong with too much weight is the view. With stars as heavy as the title's masses, hundreds of bodies from the paragraphs below are dragged up into one ball that hides everything. A twelfth of that makes a cluster that swirls and sinks away in time. A letter's own masses cannot be made heavier for free: at four times the weight it takes the same paths twice as fast.
+
+**A swarm round the title.** Those stars were spread over the whole window, so the sky round the word was thin right before it was written: about 230 bodies on a wide screen. The title's masses are heavy enough to hold a crowd, so we gave them one: 1,200 light bodies in a disc that turns about the word at the moment its writing starts, and 300 in a ring round it as it can be read. Now there are about 1,500, and seen backwards from that moment they wind up into a knot. What we tried on the way:
+
+| Swarm | Result |
+| --- | --- |
+| Known as the writing starts, going every which way | A cloud. Nothing seems to turn |
+| Known then, turning | A whirl round the word, gone once it can be read. **Most of the swarm** |
+| Known only as the title can be read, nearly as heavy as the title | A knot sits on the word while it is written, and drags the lines below through it |
+| Known then, light, as a ring | Something still turns round the finished word. **The rest of it** |
+| Two to four times as heavy | Denser, but up to half as fast again |
 
 ### Plain rounds (used until now)
 

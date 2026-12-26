@@ -86,9 +86,16 @@ for (const shape of ['wide', 'tall']) {
     }
     assert.ok(Math.max(...speeds) < 1.35 * speeds[0], `they go at ${speeds.map(v => v.toFixed(1))}`);
   });
-  test(`${shape}: a swarm turns round the title as its writing starts, and is out of its way once it can be read`, () => {
-    const title = P.lines[P.hero], r = title.width / 2, clocks = P.lines.map(l => Pace.line(l, P)), all = [...P.lines.flatMap((l, i) => l === title ? [] : [...l.pen, ...l.mass].map(b => t => World.where(b, Pace.at(clocks[i], t)))), ...P.loose.filter(b => b.length).map(b => t => World.where(b, t))];
-    for (const t of [4, 5, 6, 7]) { let near = 0, same = 0; for (const f of all) { const a = f(t - 0.1), b = f(t + 0.1); if (!a || !b || Math.hypot(a[0] / r, a[1] / (0.6 * r)) > 1) continue; near++; if (a[0] * b[1] - a[1] * b[0] > 0) same++; } if (process.env.SAY) console.log(shape, t, near, 'round the title', (same / near).toFixed(2), 'the same way'); assert.ok(near > 500, `${near} round the title at ${t}`); assert.ok(same > (t < 5 ? 0.6 : 0.7) * near, `${(100 * same / near).toFixed(0)}% of them turn the same way at ${t}`); }
+  test(`${shape}: small whirls turn both ways in the opening, so the crowd turns no way at all, and they are off the title once it can be read`, () => {
+    const title = P.lines[P.hero], r = title.width / 2, wide = shape === 'wide', all = P.loose.filter(b => b.length).map(b => t => World.where(b, t)), size = wide ? 8 : 4;
+    for (const t of [2, 3, 4, 5, 6, 7, 8, 9]) {
+      const crowd = []; for (const f of all) { const a = f(t - 0.1), b = f(t + 0.1); if (a && b) crowd.push([...a.map((x, d) => (x + b[d]) / 2), ...a.map((x, d) => (b[d] - x) / 0.2)]); }
+      const near = crowd.filter(([x, y]) => Math.hypot(x / r, y / (0.6 * r)) < 1), same = near.filter(([x, y, , u, v]) => x * v - y * u > 0).length / near.length; assert.ok(near.length > 150, `${near.length} round the title at ${t}`); assert.ok(same > 0.25 && same < 0.78, `${(100 * same).toFixed(0)}% of them turn the same way round it at ${t}`);
+      // Take whoever is in the same small box, and see whether they go round each other, once the way they all go is taken off
+      const box = new Map(), turns = [0, 0]; for (const p of crowd) for (const i of [0, 0.5]) for (const j of [0, 0.5]) { const k = [Math.floor(p[0] / size + i), Math.floor(p[1] / size + j), Math.floor(p[2] / 20), i, j].join(); box.get(k)?.push(p) ?? box.set(k, [p]); }
+      for (const c of box.values()) { if (c.length < 10) continue; const m = [0, 1, 3, 4].map(k => c.reduce((s, p) => s + p[k], 0) / c.length); let round = 0, most = 0; for (const p of c) { const x = p[0] - m[0], y = p[1] - m[1], u = p[3] - m[2], v = p[4] - m[3]; round += x * v - y * u; most += Math.hypot(x, y) * Math.hypot(u, v); } if (Math.abs(round) > 0.5 * most) turns[round > 0 ? 0 : 1]++; }
+      if (process.env.SAY) console.log(shape, t, near.length, 'round the title', same.toFixed(2), 'the same way,', turns.join(' and '), 'small whirls each way'); assert.ok(Math.min(...turns) >= 5, `${turns} small whirls each way at ${t}`);
+    }
     let over = 0; for (const f of all) { const q = f(title.end); if (q && Math.abs(q[0]) < r && q[1] < 1.2 * title.z && q[1] > -0.8 * title.z) over++; } if (process.env.SAY) console.log(shape, over, 'on top of the title'); assert.ok(over < 300, `${over} on top of the title as it can be read`);
   });
   test(`${shape}: a pen's color starts as many seconds before the writing as the menu says, on every line and with any timing`, () => {

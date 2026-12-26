@@ -37,15 +37,26 @@ For a long time a letter went back to everybody's gravity after it was read. Tha
 
 **Heavier bodies in the opening.** Most of what crossed the sky before the title was filler that flew straight and pulled on nobody, so little seemed to happen. We put 170 heavy stars out there instead, and made the title's own masses 3.3 times as heavy. The letters do not mind: they are where we start from, and only the way there changes. What goes wrong with too much weight is the view. With stars as heavy as the title's masses, hundreds of bodies from the paragraphs below are dragged up into one ball that hides everything. A twelfth of that makes a cluster that swirls and sinks away in time. A letter's own masses cannot be made heavier for free: at four times the weight it takes the same paths twice as fast.
 
-**A swarm round the title.** Those stars were spread over the whole window, so the sky round the word was thin right before it was written: about 230 bodies on a wide screen. The title's masses are heavy enough to hold a crowd, so we gave them one: 1,200 light bodies in a disc that turns about the word at the moment its writing starts, and 300 in a ring round it as it can be read. Now there are about 1,500, and seen backwards from that moment they wind up into a knot. What we tried on the way:
+**A swarm round the title (dropped).** Those stars were spread over the whole window, so the sky round the word was thin right before it was written: about 230 bodies on a wide screen. The title's masses are heavy enough to hold a crowd, so we gave them one: 1,200 light bodies in a disc that turns about the word at the moment its writing starts, and 300 in a ring round it as it can be read. That made about 1,500, and seen backwards from that moment they wound up into a knot. What we tried on the way:
 
 | Swarm | Result |
 | --- | --- |
 | Known as the writing starts, going every which way | A cloud. Nothing seems to turn |
-| Known then, turning | A whirl round the word, gone once it can be read. **Most of the swarm** |
+| Known then, turning | A whirl round the word, gone once it can be read. Most of the swarm |
 | Known only as the title can be read, nearly as heavy as the title | A knot sits on the word while it is written, and drags the lines below through it |
-| Known then, light, as a ring | Something still turns round the finished word. **The rest of it** |
+| Known then, light, as a ring | Something still turns round the finished word. The rest of it |
 | Two to four times as heavy | Denser, but up to half as fast again |
+
+**Whirls of every size instead.** That swarm looked like what it was, one big swirl: as the writing started 94% of the bodies round the word turned the same way on a wide screen, and 99% on a phone. So now the opening is made of many whirls, each with a heavy middle of its own, leaning its own way and turning its own way. The big ones have arms, and smaller whirls riding in them. Round the word about as many bodies go one way as the other. What we tried on the way:
+
+| Whirls | Result |
+| --- | --- |
+| Small and middling ones, spread about | They turn well, but look like islands with nothing between them |
+| The same, and streams that fall round the title | The streams look like combs, not curls |
+| Five big ones with smaller ones inside, as heavy as the title together | They pull each other into one ball |
+| **More and lighter ones with smaller ones inside, lone ones, and loose specks between** | **Curls of every size, turning both ways** |
+
+What holds a whirl together is its own weight, so it is known only once the title has gone by, at t = 13. The title's masses are what would tear it apart. That is why most whirls are far in front of the page or behind it. From the front nobody can tell.
 
 ### Plain rounds (used until now)
 

@@ -2,9 +2,11 @@
 // the words away. As the moment nears, pens take on color, weight and a long trail of ink while masses sink into the
 // background. Afterwards they turn back into specks.
 globalThis.Guise = (() => {
-  const SPECK = { near: '#eadfe2', far: '#8f7d98', life: 0.05, fade: 0.06, width: 1.7, alpha: 0.75, dot: 0.72 };
-  const PEN = { near: '#ffd36b', far: '#ff6d5e', near2: '#a9e4ff', far2: '#7fa8ff', fade: 0.07, alpha: 1, dot: 1.35 };       // 2: links
+  const SPECK = { near: '#eadfe2', far: '#8f7d98', life: 0.05, fade: 0.06, width: 1.7, alpha: 0.75 };
+  const PEN = { near: '#ffd36b', far: '#ff6d5e', near2: '#a9e4ff', far2: '#7fa8ff', fade: 0.07, alpha: 1, dot: 1 };       // 2: links. dot: as wide as its stroke, which ends clean
   const MASS = { near: '#a08fa8', far: '#85758e', life: 0.02, fade: 0.05, width: 1.4, alpha: 0.45, star: 0.8 };      // star: how much of a star each still is, in color and brightness, next to a letter
+  // How big a body's dot is, for its mass, next to a pen's stroke: like balls of the same stuff, so eight times the mass is twice as wide. Pens weigh nothing, and look like the lightest masses.
+  const girth = m => 0.4 * Math.cbrt(Math.max(m, 0.12));
   // When it happens: 0 is when writing starts and 1 when all of it is there. Before that it is in seconds, where whoever draws it says how many there are to go (`when`), or else in writing times. Pens take on their color, and their width, and masses their looks, from one moment to another, and
   // turn back from one to another. The tail starts growing at tailFrom, and from inkBack to inkGone it is taken up again. In between it is as long as what the pen has written, wherever it started. massChange: whether masses take on a look of their own at all. tail, massTail: how long the tails of specks and of masses near their letter are.
   const SOFT = Ease.LIST['Ease in-out'], SET = { penFrom: -0.3, penTo: 1, penBack: 1.12, penGone: 1.98, widthFrom: -0.3, widthTo: 1, widthBack: 1.12, widthGone: 1.98, massChange: true, massFrom: -0.3, massTo: 1, massBack: 1.12, massGone: 1.98, tailFrom: 0, inkBack: 1.2, inkGone: 1.98, tail: SPECK.life, massTail: MASS.life,
@@ -20,10 +22,10 @@ globalThis.Guise = (() => {
     near: blend(SPECK.near, to.near, f), far: blend(SPECK.far, to.far, f), near2: blend(SPECK.near, to.near2 ?? to.near, f), far2: blend(SPECK.far, to.far2 ?? to.far, f),
     width: mix(SPECK.width, width ?? to.width, thick), alpha: mix(SPECK.alpha, to.alpha, f),
   });
-  // width: the pen's full stroke width. dot(own) is the size of a body's dot, given the size it has when fully itself. unit: a speck's unit of time, in writing times. pace: how much is written in a second as the writing starts. show: how far a pen may stand out at all, from 0, a speck like any other, to 1, all that its moment asks for.
+  // width: the pen's full stroke width. dot(m) is the size of the dot of a mass that weighs m, and dot() of a pen's. unit: a speck's unit of time, in writing times. pace: how much is written in a second as the writing starts. show: how far a pen may stand out at all, from 0, a speck like any other, to 1, all that its moment asks for.
   function at(t, width, K = SET, unit = 1, when = t, pace = 1, show = 1) {
     const f = show * apart(when, K, 'pen'), thick = show * apart(when, K, 'width'), g = K.massChange ? apart(when, K, 'mass') : 0, tail = K.tail * unit, rest = SPECK.fade * unit;
-    return { apart: f, set: g, pen: { ...turn(PEN, f, width, thick), life: mix(tail, tailed(t, K, tail, when, pace), show), fade: mix(rest, PEN.fade, f), star: 1 - f, vary: 1 - thick }, mass: { ...turn(MASS, g), life: mix(tail, K.massTail * unit, g), fade: mix(rest, MASS.fade * unit, g), star: mix(1, MASS.star, g), vary: 1 - g }, dot: own => own === undefined ? mix(SPECK.dot, PEN.dot, thick) : mix(SPECK.dot, own, g) };
+    return { apart: f, set: g, pen: { ...turn(PEN, f, width, thick), life: mix(tail, tailed(t, K, tail, when, pace), show), fade: mix(rest, PEN.fade, f), star: 1 - f, vary: 1 - thick }, mass: { ...turn(MASS, g), life: mix(tail, K.massTail * unit, g), fade: mix(rest, MASS.fade * unit, g), star: mix(1, MASS.star, g), vary: 1 - g }, dot: m => m === undefined ? mix(girth(0), PEN.dot, thick) : girth(m) };
   }
   return { SET, SPECK, MASS, FULL, at, blend };
 })();

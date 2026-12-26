@@ -20,15 +20,26 @@ const K = (P.T + P.before) * BIG, L = P.lines.flatMap(l => l.letters.map(k => ({
 let seed = 3; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), around = m => m * (0.4 + 1.2 * rnd());
 const loose = Array.from({ length: Math.round(P.end * P.W / 90) }, (_, i, n = Math.round(P.end * P.W / 90)) => { const at = Math.floor(rnd() * K), s = 2 + 5 * rnd(), up = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), flat = Math.sqrt(1 - up * up); return { at, q: [(rnd() - 0.5) * P.W * 1.1, -P.end * i / n, (rnd() - 0.5) * 60], v: [s * flat * Math.cos(a) / 2, s * up / 2, s * flat * Math.sin(a)], m: around(SPECK) }; });
 
-// And a swarm round the title. Most of it is known as the writing of that starts: a wide disc that turns about the middle of the word, held together by the title's own masses. Before that it is wound up with them, and from then on
-// the title is on its own and lets it go. The rest is a ring that turns round the word as that can be read, held together by its own weight. Both are specks like the others.
-// n: how many, and all of their weight. at: when. x, y, deep: how far out, hole: how much of that is empty. turn: how fast, next to going round in a circle, and stray: how much of that everyone has in a way of their own.
-const hero = P.lines[P.hero], held = L.slice(0, hero.letters.length).reduce((s, l) => s + l.g.m.reduce((a, b) => a + b) * l.z ** 3 / l.tau ** 2, 0), [size, heavy] = shape === 'wide' ? [1, 2500] : [0.42, 1500];
-const SWARM = [{ n: 1200, weight: heavy, held, at: hero.from, x: 50, y: 26, deep: 10, hole: 0, turn: 0.6, stray: 0.17 }, { n: 300, weight: heavy, held: 0, at: Pace.SET.titleRead, x: 52, y: 30, deep: 8, hole: 0.6, turn: 1, stray: 0.15 }];
-for (const { n, weight, held, at, x, y, deep, hole, turn, stray } of SWARM) for (let i = 0; i < n; i++) {
-  const a = 2 * Math.PI * rnd(), out = (hole + (1 - hole) * Math.sqrt(rnd())) * (0.8 + 0.4 * rnd()), q = [size * x * out * Math.cos(a), (size + 1) / 2 * y * out * Math.sin(a), size * deep * normal()], r = Math.hypot(...q), round = Math.sqrt((held + weight) * Math.min(1, r / (size * x)) / Math.hypot(r, 5));      // 5: nobody races round the middle
-  loose.push({ at: Math.round((at + P.before) * BIG), q, v: [-turn * q[1] / r, turn * q[0] / r, 0].map(v => round * (v + stray * normal())), m: around(weight / n) });
+// And whirls, for the opening. Each has a heavy middle, and specks going round that in a plane of its own and its own way round, so together they turn no way at all. The big ones have arms, and smaller whirls riding in them. They hold together by their own
+// weight until the title has gone by. Most are far in front of the page or behind it: from the front that looks the same, and closer by the title's masses would stretch them all into one big swirl. In between go loose specks.
+// n: how many whirls, and each: how many bodies in one. size, turn: how far out it goes, and how long going round takes there. deep: how far from the page. drift: how fast it goes. arms, inner: how many arms, and smaller whirls. fall: the letters below pull everybody down, and this makes up for it. seed: which roll of the dice. We looked at a few and kept the liveliest.
+const hero = P.lines[P.hero], UNTIL = 13, late = UNTIL - Pace.SET.titleRead, last = Math.round((UNTIL + P.before) * BIG), CORE = [0.45, 0.6], between = ([a, b]) => a + (b - a) * rnd(), sign = () => rnd() < 0.5 ? -1 : 1;
+const SKY = shape === 'wide' ? { seed: 44, spread: 1.2, high: 76, middle: 3, fall: 4, stray: 300, big: { n: 9, each: 68, size: [9, 16], turn: [8.5, 12.5], deep: [80, 150], drift: 3, arms: 2, inner: 3 }, small: { n: 20, each: 18, size: [1.8, 5], turn: [2.8, 5], deep: [60, 150], drift: 3.5 } }
+  : { seed: 44, spread: 1.2, high: 76, middle: 6, fall: 2.5, stray: 250, big: { n: 10, each: 62, size: [5, 9], turn: [8, 12], deep: [40, 90], drift: 2, arms: 2, inner: 3 }, small: { n: 16, each: 16, size: [1.6, 3.4], turn: [2.8, 5], deep: [30, 90], drift: 2.5 } };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const n = Math.hypot(...a); return a.map(x => x / n); };
+seed = SKY.seed;
+function whirl(c, go, { each, size, turn, arms = 0, inner = 0 }) {
+  const R = between(size), M = 4 * Math.PI ** 2 * R ** 3 / between(turn) ** 2, core = CORE[inner ? 0 : 1], lean = 1 - 0.46 * rnd(), way = 2 * Math.PI * rnd(), flip = sign(), up = [Math.sqrt(1 - lean * lean) * Math.cos(way), Math.sqrt(1 - lean * lean) * Math.sin(way), lean].map(x => flip * x), side = unit(cross(up, [up[1], up[2], -up[0]])), other = cross(up, side), wind = 1.2 + 2 * rnd(), oval = 0.6 + 0.4 * rnd();      // leaning up to a radian away from us
+  const place = (r, a) => { const v = Math.sqrt(M * (core + (1 - core) * r / R) * r * r / (r * r + FAR * FAR) ** 1.5), x = Math.cos(a), y = Math.sin(a); return { q: c.map((o, d) => o + r * (x * side[d] + oval * y * other[d]) + 0.07 * r * normal()), v: go.map((o, d) => o + v * (-y * side[d] + (0.5 + 0.5 * oval) * x * other[d] + 0.15 * normal())) }; };      // going round, give or take
+  loose.push({ at: last, ...place(0, 0), m: M * core });
+  for (let b = 1; b < each; b++) { const r = R * 0.12 ** (1 - rnd() ** (arms ? 0.55 : 0.75)), a = arms && rnd() < 0.8 ? 2 * Math.PI * Math.floor(arms * rnd()) / arms - wind * Math.log(r / R) + 0.35 * normal() : 2 * Math.PI * rnd(); loose.push({ at: last, ...place(r, a), m: around(M * (1 - core) / (each - 1)) }); }
+  for (let i = 0; i < inner; i++) { const { q, v } = place(R * (0.35 + 0.75 * rnd()), 2 * Math.PI * rnd()); whirl(q, v, { ...SKY.small, size: SKY.small.size.map((x, i) => x * (i ? 0.7 : 1)) }); }
 }
+for (const w of [SKY.big, SKY.small]) for (let i = 0; i < w.n; i++) {      // spread over the window as the title can be read, with their middles off the word
+  const go = [0, SKY.fall, 0].map(x => w.drift * normal() - x), R = w.size[1]; let c; do c = [((i + rnd()) / w.n - 0.5) * P.W * SKY.spread, SKY.middle + (rnd() - 0.5) * SKY.high * 1.2, sign() * between(w.deep)]; while (Math.abs(c[1]) < 1.2 * hero.z + 0.2 * R && Math.abs(c[0]) < hero.width / 2);
+  whirl(c.map((x, d) => x + late * go[d]), go, w);
+}
+for (let i = 0; i < SKY.stray; i++) loose.push({ at: Math.round((1 + rnd() * (UNTIL - 1) + P.before) * BIG), q: [(rnd() - 0.5) * P.W * 1.15, SKY.middle + (rnd() - 0.5) * SKY.high * 1.15, 50 * normal()], v: [normal(), normal(), normal()].map(x => 4 * x), m: around(SPECK) });
 // Each letter from its own size, place and time to the page's.
 const groups = [], soft = [], small = [], rate = [], q = [], v = [], m = []; let N = 0;
 for (const l of L) {

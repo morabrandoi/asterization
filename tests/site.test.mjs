@@ -88,9 +88,14 @@ test('a whole page in one gravity runs backwards and forwards to the same place'
   await Promise.all(c.q.map((q, i) => Crowd.fly(q, c.v[i], c.pulls[i], 1 / 48, 24))); assert.ok(far(c.q, start) < 1e-9, 'and came back');
 });
 test('pens and masses look identical at first, and all the ink shows when it is time to read', () => {
-  for (const t of [-1.4, -0.6, -0.3, 2]) { const g = Guise.at(t, 9); for (const k in g.mass) assert.ok(g.pen[k] === g.mass[k] || Math.abs(g.pen[k] - g.mass[k]) < 1e-9, `${k} differs at ${t}`); assert.equal(g.dot(), g.dot(0.45)); }
+  for (const t of [-1.4, -0.6, -0.3, 2]) { const g = Guise.at(t, 9); for (const k in g.mass) assert.ok(g.pen[k] === g.mass[k] || Math.abs(g.pen[k] - g.mass[k]) < 1e-9, `${k} differs at ${t}`); assert.equal(g.dot(), g.dot(0)); }
   for (const t of [0.95, 1, 1.015, 1.1, 1.25]) assert.ok(Guise.at(t, 9).pen.life + Guise.at(t, 9).pen.fade >= t - 0.04, `ink is missing at ${t}`);
   const g = Guise.at(1.015, 9); assert.equal(g.pen.near, '#ffd36b'); assert.equal(g.pen.width, 9); assert.ok(g.mass.alpha < 0.5);
+});
+test('a mass is drawn as wide as a ball that heavy, half as wide as they used to be on average, and the heavier the brighter', () => {
+  const { dot } = Guise.at(-1.4, 9), { dot: later } = Guise.at(1.015, 9), book = JSON.parse(readFileSync(new URL('../viewer/fonts/EBGaramond.json', import.meta.url))), all = Object.values(book.glyphs).flatMap(g => g.m); for (const m of [0.2, 1, 3]) { assert.ok(Math.abs(dot(8 * m) - 2 * dot(m)) < 1e-9); assert.equal(dot(m), later(m)); }
+  const mean = all.reduce((s, m) => s + dot(m), 0) / all.length; assert.ok(mean > 0.31 && mean < 0.37, `${mean.toFixed(3)} strokes wide, and that was 0.685`);
+  for (let n = 0; n < 5000; n++) { const ids = [0, 0.5, 2, 6, 14, 30].map(m => Ink.sun(n, m)); for (const i of ids) assert.ok(Number.isInteger(i) && i >= 1 && i <= 254, `star ${i}`); assert.ok(ids.slice(1, 5).every((x, i) => x > ids[i]), `${ids}`); }
 });
 test('any few specks in a row are a mix of stars, mostly white, and pens lose that as they take on ink', () => {
   const tint = id => { const h = id * 0.618034 % 1; return h < 0.17 ? 'blue' : h < 0.4 ? 'yellow' : h < 0.47 ? 'orange' : 'white'; }, many = Array.from({ length: 5000 }, (_, i) => Ink.star(i)), part = c => many.filter(s => tint(s) === c).length / many.length; for (const s of many) assert.ok(Number.isInteger(s) && s >= 1 && s <= 254);      // as in ink.js

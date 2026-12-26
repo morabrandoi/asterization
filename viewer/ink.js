@@ -7,7 +7,7 @@ globalThis.Ink = canvas => {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false }); if (!gl) return null;
   const VS = `#version 300 es
   layout(location=0) in vec4 A; layout(location=1) in vec4 B; layout(location=2) in vec4 F;
-  uniform vec4 cam; uniform vec2 origin, res; uniform vec3 off; uniform vec3 when; uniform float scale, width, range, eye, flat_; uniform vec3 star;
+  uniform vec4 cam; uniform vec2 origin, res; uniform vec3 off; uniform vec3 when; uniform float scale, width, range, eye, flat_, glow; uniform vec3 star;
   flat out vec2 a, b; flat out vec2 da, fa; flat out float w, pair; flat out vec4 tint; out vec2 p;
   vec3 look(vec3 q) { vec3 v = q * scale + off; float x = v.x * cam.x + v.z * cam.y, z = v.z * cam.x - v.x * cam.y; return vec3(origin.x + x, origin.y - (v.y * cam.z - z * cam.w), z * cam.z + v.y * cam.w); }
   void main() {
@@ -28,17 +28,19 @@ globalThis.Ink = canvas => {
     w = width * size * big;
     fa = clamp((mix(vec2(s0), vec2(s1), vec2(u0, u1)) - old) / max(when.z, 1e-6), 0., 1.);
     vec2 k = b - a; float L = length(k); k = L > 1e-4 ? k / L : vec2(1., 0.);
-    vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float e = w * .5 + 1.;
+    vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float e = w * .5 * (1. + 5. * glow) + 1.;
     p = (c.x < 0. ? a : b) + k * c.x * e + vec2(-k.y, k.x) * c.y * e;
     gl_Position = vec4(p / res * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
   }`, FS = `#version 300 es
   precision highp float;
-  flat in vec2 a, b; flat in vec2 da, fa; flat in float w, pair; flat in vec4 tint; in vec2 p; uniform vec3 sky, near, far, near2, far2; uniform float alpha; uniform vec3 star; out vec4 o;
+  flat in vec2 a, b; flat in vec2 da, fa; flat in float w, pair; flat in vec4 tint; in vec2 p; uniform vec3 sky, near, far, near2, far2; uniform float alpha, glow; uniform vec3 star; out vec4 o;
   void main() {
     vec2 k = b - a; float h = clamp(dot(p - a, k) / max(dot(k, k), 1e-6), 0., 1.), f = mix(fa.x, fa.y, h), z = clamp(.5 + .5 * mix(da.x, da.y, h), 0., 1.);
-    float cover = clamp(w * .5 * (.35 + .65 * f) - length(p - a - k * h) + .5, 0., 1.);
-    float like = tint.a > 0. ? pair > .5 ? star.z : star.x : 0.; vec3 ink = pair > .5 ? mix(far2, near2, z) : mix(far, near, z);
-    o = vec4(mix(sky, mix(ink, tint.rgb * mix(.7, 1., z), like), cover * f * f * min(1., alpha * mix(1., tint.a, like))), 1.);
+    float R = w * .5 * (.35 + .65 * f), r = length(p - a - k * h), cover = clamp(R - r + .5, 0., 1.);
+    float like = tint.a > 0. ? pair > .5 ? star.z : star.x : 0.; vec3 ink = pair > .5 ? mix(far2, near2, z) : mix(far, near, z), hue = tint.rgb;
+    // A star is too bright to look at in the middle, where it is white, and its light falls off around that in its own color, to nothing at six times as far out
+    if (glow * like > 0.) { float x = r / R, light = min(1., 1.9 * pow(1. + x * x, -1.5)) * (1. - smoothstep(3., 6., x)); cover = mix(cover, light, glow * like); hue = mix(hue, mix(hue * hue, vec3(1.), light * light), glow); }
+    o = vec4(mix(sky, mix(ink, hue * mix(.7, 1., z), like), cover * f * f * min(1., alpha * mix(1., tint.a, like))), 1.);
   }`;
   const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
   const pr = gl.createProgram(); gl.attachShader(pr, make(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, make(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -55,12 +57,12 @@ globalThis.Ink = canvas => {
       gl.viewport(0, 0, w, h); const c = rgb(sky); gl.clearColor(...c, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3fv(U.sky, c); gl.uniform2f(U.res, w, h); gl.uniform1f(U.eye, Ink.eye * h); return { W, H };
     },
     // flat: how high the wave is that the strip is to be taken off. Lengths in CSS pixels; x, y is the point the camera turns about, dx, dy, dz the strip's offset from it. A strip's color does not depend on its dz.
-    // star, vary: how much each body has the color and brightness, and the size, of its own star. 0: none. star2: how much of the color those with the second pair of colors have
-    draw(s, { t, life, fade, x, y, dx = 0, dy = 0, dz = 0, scale, yaw = 0, pitch = 0, width, range, alpha = 1, near, far, near2 = near, far2 = far, flat = 0, star = 0, vary = star, star2 = star, from = 0, count = s.count }) {
+    // star, vary: how much each body has the color and brightness, and the size, of its own star. 0: none. star2: how much of the color those with the second pair of colors have. glow, 0 to 1: whether light falls off around a star, instead of ending at its edge
+    draw(s, { t, life, fade, x, y, dx = 0, dy = 0, dz = 0, scale, yaw = 0, pitch = 0, width, range, alpha = 1, near, far, near2 = near, far2 = far, flat = 0, star = 0, vary = star, star2 = star, glow = 0, from = 0, count = s.count }) {
       gl.bindBuffer(gl.ARRAY_BUFFER, s.id); const o = 20 * from;
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, o); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 20, o + 20); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, o + 16);
       gl.uniform4f(U.cam, Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)); gl.uniform2f(U.origin, x * dpr, y * dpr); gl.uniform3f(U.off, dx * dpr, dy * dpr, dz * dpr);
-      gl.uniform3f(U.when, t, life, fade); gl.uniform1f(U.scale, scale * dpr); gl.uniform1f(U.width, width * dpr); gl.uniform1f(U.range, range); gl.uniform1f(U.alpha, alpha); gl.uniform1f(U.flat_, flat); gl.uniform3f(U.star, star, vary, star2);
+      gl.uniform3f(U.when, t, life, fade); gl.uniform1f(U.scale, scale * dpr); gl.uniform1f(U.width, width * dpr); gl.uniform1f(U.range, range); gl.uniform1f(U.alpha, alpha); gl.uniform1f(U.flat_, flat); gl.uniform3f(U.star, star, vary, star2); gl.uniform1f(U.glow, glow);
       gl.uniform3fv(U.near, rgb(near)); gl.uniform3fv(U.far, rgb(far)); gl.uniform3fv(U.near2, rgb(near2)); gl.uniform3fv(U.far2, rgb(far2));
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count - 1);
     },
@@ -69,6 +71,8 @@ globalThis.Ink = canvas => {
 Ink.eye = 0;                                               // how far off the eye is, in heights of the canvas. 0 is infinitely far: no perspective, which is how the letters are solved
 // Which star number n is, so that any few of them in a row are a good mix. 255 is none
 Ink.star = n => 1 + (Math.imul(n + 1, 0x9E3779B9) >>> 8) % 254;
+// The same for a body whose mass is known: the heavier, the brighter
+Ink.sun = (n, m) => 1 + Math.round(29 * Ink.star(n) / 254 + 224 * Math.min(1, Math.cbrt(m) / 2.4));
 // Points for a strip, to be filled one by one.
 Ink.pack = n => { const buf = new ArrayBuffer(20 * n), f = new Float32Array(buf), u = new Uint8Array(buf); let k = 0; return { put(x, y, z, t, joined, size = 1, pair = 0, wave = 0, star = 255) { f[5 * k] = x; f[5 * k + 1] = y; f[5 * k + 2] = z; f[5 * k + 3] = t; u[20 * k + 16] = joined ? star : 0; u[20 * k + 17] = Math.min(255, size * 64); u[20 * k + 18] = pair ? 255 : 0; u[20 * k + 19] = 128 + Math.round(127 * wave); k++; }, get buffer() { return buf; }, get count() { return k; } }; };
 // Drag to turn the camera; let go and it springs back to head-on. sideways: turn only that way. scrolls: up and down on the keyboard are left to the page.
